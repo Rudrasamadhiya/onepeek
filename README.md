@@ -24,6 +24,12 @@
   <a href="CONTRIBUTING.md"><b>Contributing</b></a>
 </p>
 
+<p align="center">
+  <a href="https://rudrasamadhiya.github.io/onepeek/video/"><img src="https://raw.githubusercontent.com/Rudrasamadhiya/onepeek/main/website/public/video/preview.gif" width="720" alt="onepeek in 6 seconds: the real Instant Kirana app, signed in and shopping, from one HTML file. Click to watch the full film."></a>
+</p>
+
+<p align="center"><a href="https://rudrasamadhiya.github.io/onepeek/video/"><b>▶ Watch the film (1:06)</b></a></p>
+
 ---
 
 **onepeek** turns any React Native or Expo app into **one HTML file**. Send it in a chat or an email; whoever opens it taps through your real screens, with your real animations and your real data, in any browser, on a phone or a laptop. No APK, no TestFlight, no Expo Go, no install, no account.

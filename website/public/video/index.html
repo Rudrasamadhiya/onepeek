@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>onepeek: the film</title>
+<meta name="description" content="Your whole React Native or Expo app, in one HTML file. A one-minute film about onepeek.">
+<link rel="canonical" href="https://rudrasamadhiya.github.io/onepeek/video/">
+<meta property="og:title" content="onepeek: the film">
+<meta property="og:description" content="Your whole app, in one file. npx onepeek">
+<meta property="og:image" content="https://rudrasamadhiya.github.io/onepeek/video/poster.jpg">
+<meta property="og:video" content="https://rudrasamadhiya.github.io/onepeek/video/onepeek.mp4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg">
+<style>
+  :root{color-scheme:dark}
+  html,body{margin:0;height:100%;background:#0d0c0b;color:#f4efe9;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 16px;box-sizing:border-box}
+  video{width:min(1200px,100%);aspect-ratio:16/9;border-radius:16px;background:#000;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  h1{margin:0;font-size:clamp(22px,3vw,30px);font-weight:600;letter-spacing:-.02em}
+  h1 span{color:#ff6b3d}
+  code{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255,107,61,.08);border:1px solid rgba(255,107,61,.45);padding:10px 16px;border-radius:12px}
+  a{color:#a8a097}
+</style>
+</head>
+<body>
+<main>
+  <video src="onepeek.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video>
+  <h1>Your whole app, <span>in one file.</span></h1>
+  <code>npx onepeek</code>
+  <p><a href="../">Website</a> · <a href="../demo/instant-kirana-map.html">Live demo</a> · <a href="https://github.com/Rudrasamadhiya/onepeek">GitHub</a> · <a href="https://www.npmjs.com/package/onepeek">npm</a></p>
+</main>
+</body>
+</html>
