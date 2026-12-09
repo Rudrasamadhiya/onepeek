@@ -3,7 +3,7 @@ import CodeBlock from "@/components/CodeBlock";
 import DocsNav from "@/components/DocsNav";
 import { GITHUB, VERSION } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Docs", description: "How to use onepeek: install, commands, options, recording real data, problems, data sources and troubleshooting." };
+export const metadata: Metadata = { title: "Docs", description: "How to use onepeek: install, commands, options, recording real data, problems, data sources and troubleshooting.", alternates: { canonical: "docs/" } };
 
 const TOC: [string, string][] = [
   ["install", "Install"],

@@ -1,7 +1,7 @@
 {
   "name": "onepeek",
   "version": "0.3.0",
-  "description": "Your whole React Native / Expo app in one shareable HTML file: real screens, real animations, sign-in bypass, offline data, and a 3D map of every screen and button.",
+  "description": "Turn any React Native or Expo app into one offline HTML file anyone can tap through. Share an app without an APK, TestFlight or Expo Go.",
   "bin": {
     "onepeek": "bin/onepeek.js"
   },
@@ -20,15 +20,23 @@
     "react-native",
     "expo",
     "expo-router",
+    "react-navigation",
+    "react-native-web",
     "preview",
     "share",
-    "html",
-    "prototype",
-    "offline",
-    "navigation",
-    "graph",
     "demo",
-    "single-file"
+    "prototype",
+    "html",
+    "single-file",
+    "offline",
+    "apk-alternative",
+    "testflight-alternative",
+    "expo-go",
+    "app-preview",
+    "metro",
+    "cli",
+    "mockup",
+    "screens-map"
   ],
   "license": "MIT",
   "dependencies": {

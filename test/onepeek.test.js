@@ -39,6 +39,8 @@ test('transformer: a sign-in gate keeps every screen reachable', () => {
   const signedOut = out.slice(out.indexOf('!user ?'), out.indexOf(' : <>'));
   assert.match(signedOut, /name="Login"/);
   assert.match(signedOut, /name="Home"/, 'Home is added to the signed-out branch');
+  const signedIn = out.slice(out.indexOf(' : <>'));
+  assert.doesNotMatch(signedIn.slice(0, signedIn.indexOf('</>')), /name="Login"/, 'signing in still leaves Login');
   require('@babel/parser').parse(out, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
 });
 

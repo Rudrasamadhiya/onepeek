@@ -41,6 +41,35 @@
     used[k] = n + 1;
     return list[Math.min(n, list.length - 1)];
   }
+  // A write nobody recorded (signing in, verifying an OTP, placing an order…) gets a
+  // demo success instead of a network error, so the flow carries on in the preview.
+  // Reads still come only from the recording.
+  var AUTH = /(auth|login|log-in|signin|sign-in|signup|sign-up|register|otp|verify|session|token|oauth)/i;
+  function b64u(o) { try { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); } catch (e) { return 'e30'; } }
+  function demoReply(method, url, body) {
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return null;
+    var b = {};
+    try { b = JSON.parse(body) || {}; } catch (e) { try { new URLSearchParams(body).forEach(function (v, k) { b[k] = v; }); } catch (e2) {} }
+    if (typeof b !== 'object' || Array.isArray(b)) b = {};
+    var path = pathOnly(norm(url)).replace(/^[^/]*/, '');
+    var now = new Date().toISOString();
+    var out;
+    if (AUTH.test(path)) {
+      var user = { id: 'demo-user', _id: 'demo-user', uid: 'demo-user', name: b.name || 'Demo user', email: b.email || 'demo@example.com', phone: b.phone || b.phoneNumber || '', role: b.role || 'user', createdAt: now };
+      var jwt = b64u({ alg: 'none', typ: 'JWT' }) + '.' + b64u({ sub: 'demo-user', name: user.name, iat: Math.floor(Date.now() / 1000), exp: 4102444800 }) + '.demo';
+      out = { success: true, ok: true, message: 'Signed in (onepeek preview)', user: user, owner: user, customer: user, profile: user,
+        accessToken: jwt, refreshToken: 'demo-refresh', token: jwt, access_token: jwt, refresh_token: 'demo-refresh', jwt: jwt, expiresIn: 86400,
+        devOtp: b.otp || '123456', verified: true, isNewUser: false };
+      out.data = Object.assign({}, out);
+    } else {
+      var id = 'demo-' + Math.random().toString(36).slice(2, 10);
+      var item = Object.assign({}, b, { id: b.id || id, _id: b.id || id, createdAt: now, updatedAt: now, status: b.status || 'placed' });
+      out = Object.assign({ success: true, ok: true, data: item }, item);
+      var seg = path.split('/').filter(function (x) { return x && !/^\d+$|^v\d+$|^api$/.test(x); }).pop();
+      if (seg) out[seg.replace(/ies$/, 'y').replace(/s$/, '')] = item;
+    }
+    return { s: method === 'POST' && !AUTH.test(path) ? 201 : 200, ct: 'application/json', t: JSON.stringify(out) };
+  }
   function bodyText(b) {
     if (b == null) return '';
     if (typeof b === 'string') return b;
@@ -70,7 +99,8 @@
     var hit = find(method, url, body);
     if (!hit) {
       if (boot.allowNetwork && realFetch) return realFetch(input, init);
-      return Promise.reject(new TypeError('Network request failed (offline preview)'));
+      hit = demoReply(method, url, body);
+      if (!hit) return Promise.reject(new TypeError('Network request failed (offline preview)'));
     }
     return new Promise(function (resolve) {
       setTimeout(function () { resolve(new Response(hit.t, { status: hit.s, headers: { 'content-type': hit.ct || 'application/json' } })); }, 60 + Math.random() * 120);
@@ -95,6 +125,7 @@
       }
       var hit = find(op.m, op.u, bodyText(body));
       if (!hit && boot.allowNetwork) return send.apply(this, arguments);
+      if (!hit) hit = demoReply(op.m, op.u, bodyText(body));
       var def = function (k, v) { try { Object.defineProperty(x, k, { value: v, configurable: true }); } catch (e) {} };
       setTimeout(function () {
         if (!hit) { def('readyState', 4); def('status', 0); x.dispatchEvent(new Event('error')); if (x.onerror) x.onerror(new Event('error')); x.dispatchEvent(new Event('loadend')); return; }

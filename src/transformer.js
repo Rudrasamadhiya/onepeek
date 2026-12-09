@@ -94,8 +94,15 @@ function ungateScreens(src) {
         const A = screensOf(e.consequent), B = screensOf(e.alternate);
         const names = (xs) => new Set(xs.map((s) => s.name).filter(Boolean));
         const an = names(A), bn = names(B);
-        const plusA = B.filter((s) => !s.name || !an.has(s.name)).map((s) => s.text).join('');
-        const plusB = A.filter((s) => !s.name || !bn.has(s.name)).map((s) => s.text).join('');
+        // The other branch's screens go in too, except sign-in screens: they stay out of the
+        // signed-in set like in the real app, so a successful sign-in still moves on.
+        const AUTH = /^(Login|LogIn|SignIn|Signin|SignUp|Signup|Register|Otp|OTP|Verify\w*|ForgotPassword|ResetPassword|Welcome|Onboarding\w*|Auth\w*)(Screen)?$/;
+        const extra = (xs, have) => xs.filter((s) => !s.name || !have.has(s.name));
+        const notAuth = (xs) => xs.filter((s) => !s.name || !AUTH.test(s.name));
+        const authIn = (xs) => xs.some((s) => s.name && AUTH.test(s.name));
+        // Whichever branch has the sign-in screens is the signed-out one.
+        const plusA = (authIn(B) && !authIn(A) ? notAuth(extra(B, an)) : extra(B, an)).map((s) => s.text).join('');
+        const plusB = (authIn(A) && !authIn(B) ? notAuth(extra(A, bn)) : extra(A, bn)).map((s) => s.text).join('');
         edits.push([e.start, e.end, `${src.slice(e.test.start, e.test.end)} ? <>${A.map((s) => s.text).join('')}${plusA}</> : <>${B.map((s) => s.text).join('')}${plusB}</>`]);
       }
       p.skip();
