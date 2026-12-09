@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url><loc>https://rudrasamadhiya.github.io/onepeek/</loc><lastmod>2026-12-09</lastmod><priority>1.0</priority></url>
   <url><loc>https://rudrasamadhiya.github.io/onepeek/docs/</loc><lastmod>2026-12-09</lastmod><priority>0.8</priority></url>
   <url><loc>https://rudrasamadhiya.github.io/onepeek/demo/instant-kirana-map.html</loc><lastmod>2026-12-09</lastmod><priority>0.6</priority></url>
+  <url>
+    <loc>https://rudrasamadhiya.github.io/onepeek/video/</loc><lastmod>2026-12-09</lastmod><priority>0.7</priority>
+    <video:video>
+      <video:thumbnail_loc>https://rudrasamadhiya.github.io/onepeek/video/poster.jpg</video:thumbnail_loc>
+      <video:title>onepeek: your whole React Native app in one HTML file</video:title>
+      <video:description>A one-minute film: npx onepeek turns any React Native or Expo app into one offline HTML file anyone can tap through, with a 3D map of every screen. No APK, TestFlight or Expo Go.</video:description>
+      <video:content_loc>https://rudrasamadhiya.github.io/onepeek/video/onepeek.mp4</video:content_loc>
+      <video:duration>66</video:duration>
+    </video:video>
+  </url>
 </urlset>
