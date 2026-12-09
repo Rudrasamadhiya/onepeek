@@ -4,9 +4,9 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { asset } from "@/lib/site";
 
 export type PhoneHandle = { open: (screen: string) => boolean };
-export const DEMO = "/demo/instant-kirana.html";
+export const DEMO = `/demo/instant-kirana.html?v=${process.env.NEXT_PUBLIC_DEMO_V}`;
 const APP_W = 390;
-export const DEMO_MAP = "/demo/instant-kirana-map.html";
+export const DEMO_MAP = `/demo/instant-kirana-map.html?v=${process.env.NEXT_PUBLIC_DEMO_MAP_V}`;
 
 // The real onepeek file in a phone frame that leans toward the cursor.
 // open(screen) drives the file's own screen list, the same one its viewers use.
