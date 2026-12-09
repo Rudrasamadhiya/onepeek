@@ -3,3 +3,6 @@ node_modules
 *.log
 .DS_Store
 .indexnow-key
+.env
+.env.*
+!.env.example
