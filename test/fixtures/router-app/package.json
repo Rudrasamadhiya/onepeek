@@ -1,0 +1,1 @@
+{ "name": "router-app", "main": "expo-router/entry", "dependencies": { "expo": "~54.0.0", "expo-router": "~6.0.0" } }

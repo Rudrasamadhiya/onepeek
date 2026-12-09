@@ -1,0 +1,25 @@
+name: Feature request
+description: Something planned or agreed in Discussions. For new ideas, start a Discussion first.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you're trying to do and why onepeek gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+    validations:
+      required: true
+  - type: textarea
+    id: alt
+    attributes:
+      label: What you tried instead
+  - type: input
+    id: discussion
+    attributes:
+      label: Link to the Discussion, if any

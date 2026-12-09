@@ -1,0 +1,13 @@
+labels: [question]
+body:
+  - type: textarea
+    id: q
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: onepeek version and app type
+      placeholder: 0.3.0, Expo SDK 54 with expo-router

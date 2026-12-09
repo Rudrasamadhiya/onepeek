@@ -38,12 +38,16 @@ export default function Terminal() {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, margin: "-120px" });
   const [n, setN] = useState(0);
+  // Phones get the short version, all at once: no typing, no long tree to scroll sideways.
+  const [small, setSmall] = useState(false);
+  useEffect(() => setSmall(matchMedia("(max-width: 640px)").matches), []);
+  const lines = small ? LINES.filter(([k]) => k === "cmd" || k === "ok" || k === "done") : LINES;
   useEffect(() => {
-    if (!seen) return;
+    if (!seen || small) return;
     let i = 0;
     const id = setInterval(() => { i++; setN(i); if (i >= LINES.length) clearInterval(id); }, 150);
     return () => clearInterval(id);
-  }, [seen]);
+  }, [seen, small]);
 
   return (
     <section className="how" id="how">
@@ -61,10 +65,10 @@ export default function Terminal() {
         <motion.div className="term" ref={ref} initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
           <div className="term-bar" aria-hidden="true"><i /><i /><i /><span>~/corner-shop</span></div>
           <pre className="term-body" aria-label="Example build output">
-            {LINES.slice(0, n).map(([k, t], i) => (
+            {(small ? lines : LINES.slice(0, n)).map(([k, t], i) => (
               <div key={i} className={`t-${k}`}>{k === "cmd" ? <><span className="t-p">$ </span>{t}</> : t || " "}</div>
             ))}
-            {n < LINES.length && <span className="t-caret" aria-hidden="true" />}
+            {!small && n < LINES.length && <span className="t-caret" aria-hidden="true" />}
           </pre>
         </motion.div>
       </div>

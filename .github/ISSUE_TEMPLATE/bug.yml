@@ -1,0 +1,69 @@
+name: Bug report
+description: onepeek crashed, printed an error, or made a broken file.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Don't attach a recording.json or a built HTML file from a real account**: they contain the data your app showed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead.
+      placeholder: I ran `npx onepeek --output app` and the build stopped at "Bundling" with…
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Output of `npx onepeek --verbose`
+      description: Paste the whole terminal output. It's formatted as code automatically.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: onepeek version
+      placeholder: "0.3.0 (npx onepeek --version)"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: App type
+      options: [Expo (expo-router), Expo (React Navigation), Bare React Native, Other / not sure]
+    validations:
+      required: true
+  - type: input
+    id: sdk
+    attributes:
+      label: Expo SDK / React Native version
+      placeholder: Expo SDK 54, or React Native 0.81
+  - type: dropdown
+    id: os
+    attributes:
+      label: Your OS
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      placeholder: "22.11.0 (node -v)"
+  - type: textarea
+    id: libs
+    attributes:
+      label: Libraries that might matter
+      description: Navigation, state, data (Firebase, Supabase, axios…), animation, maps, anything native.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I tried the latest version (`npx onepeek@latest`).
+          required: true
+        - label: I searched existing issues.
+          required: true

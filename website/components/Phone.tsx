@@ -5,6 +5,7 @@ import { asset } from "@/lib/site";
 
 export type PhoneHandle = { open: (screen: string) => boolean };
 export const DEMO = "/demo/instant-kirana.html";
+const APP_W = 390;
 export const DEMO_MAP = "/demo/instant-kirana-map.html";
 
 // The real onepeek file in a phone frame that leans toward the cursor.
@@ -25,6 +26,21 @@ export default function Phone({ ref, delay = 0, onScreen }: { ref?: Ref<PhoneHan
   const rx = useSpring(useTransform(() => sx.get() - py.get() * 8), cfg);
   const scale = useSpring(pressed ? 0.97 : 1, { stiffness: 400, damping: 25 });
   useEffect(() => { const t = setTimeout(() => setLoad(true), delay); return () => clearTimeout(t); }, [delay]);
+
+  // The app always lays out on a real phone's width (390 px) and the picture is scaled
+  // to the frame, so a smaller frame shrinks the app instead of squeezing it.
+  const screen = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ k: 1, h: 844 });
+  useEffect(() => {
+    const el = screen.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      if (width) setFit({ k: width / APP_W, h: Math.round((height / width) * APP_W) });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useImperativeHandle(ref, () => ({
     open(screen) {
@@ -70,11 +86,18 @@ export default function Phone({ ref, delay = 0, onScreen }: { ref?: Ref<PhoneHan
     >
       <div className="phone">
         <div className="phone-notch" aria-hidden="true" />
-        {load ? (
-          <iframe ref={frame} src={asset(DEMO) + "#embed"} title="Instant Kirana, as one onepeek file. Tap around." />
-        ) : (
-          <div className="phone-wait" aria-hidden="true"><i /></div>
-        )}
+        <div className="phone-screen" ref={screen}>
+          {load ? (
+            <iframe
+              ref={frame}
+              src={asset(DEMO) + "#embed"}
+              title="Instant Kirana, as one onepeek file. Tap around."
+              style={{ width: APP_W, height: fit.h, transform: `scale(${fit.k})` }}
+            />
+          ) : (
+            <div className="phone-wait" aria-hidden="true"><i /></div>
+          )}
+        </div>
         <span className="phone-shine" aria-hidden="true" />
       </div>
     </motion.div>
