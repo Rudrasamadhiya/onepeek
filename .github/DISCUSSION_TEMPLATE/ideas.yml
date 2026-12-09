@@ -1,0 +1,9 @@
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you like onepeek to do, and who is it for?
+    validations:
+      required: true

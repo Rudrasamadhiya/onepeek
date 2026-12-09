@@ -1,0 +1,4 @@
+{
+  // comments and the "@/*" alias must survive JSONC parsing
+  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./*"] } },
+}

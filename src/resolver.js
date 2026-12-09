@@ -31,6 +31,7 @@ const EXACT = {
 };
 const PATCHES = [
   [/react-native-skia\/lib\/module\/skia\/web\/JsiSkFont\.js$/, 'skia-font.js'],
+  [/react-native-web\/dist\/(cjs\/)?exports\/Alert\/index\.js$/, 'rnw-alert.js'],
 ];
 // Native code but fine in a browser (pure-JS fallbacks or their own web build).
 const WEB_OK = /^(react-native-web|react-native-vector-icons|@react-native-vector-icons\/.*|@expo\/vector-icons|react-native-svg|react-native-reanimated|react-native-worklets|react-native-gesture-handler|react-native-screens|react-native-safe-area-context|@react-native-async-storage\/async-storage|@react-native-community\/netinfo|@react-native-picker\/picker|@react-native-community\/slider|lottie-react-native|@shopify\/react-native-skia|@shopify\/flash-list|react-native-pager-view|react-native-linear-gradient|expo|expo-.*|@expo\/.*|@react-navigation\/.*|react-native-mmkv|@sentry\/react-native)$/;

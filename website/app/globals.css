@@ -102,7 +102,9 @@ section { padding: clamp(80px, 12vw, 150px) 0; position: relative; }
 
 .hero-phone-wrap { justify-self: center; }
 .phone { position: relative; width: clamp(290px, 27vw, 410px); aspect-ratio: 9 / 19; border-radius: 46px; padding: 12px; background: linear-gradient(160deg, #2b2724, #141210); box-shadow: 0 0 0 1px var(--line-2), 0 50px 120px -30px rgba(255, 107, 61, 0.45), 0 30px 60px -20px #000; }
-.phone iframe, .phone-wait { width: 100%; height: 100%; border: 0; border-radius: 36px; background: #fff; display: block; }
+.phone-screen { width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: #fff; position: relative; isolation: isolate; }
+.phone-screen iframe { position: absolute; top: 0; left: 0; border: 0; display: block; transform-origin: 0 0; background: #fff; }
+.phone-wait { width: 100%; height: 100%; display: block; }
 .phone-wait { background: var(--surface); display: grid; place-items: center; }
 .phone-wait i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -280,7 +282,8 @@ section { padding: clamp(80px, 12vw, 150px) 0; position: relative; }
 .map-label { font: 600 12px var(--sans); color: var(--muted); white-space: nowrap; pointer-events: none; user-select: none; text-shadow: 0 1px 6px #000; transition: color 0.2s; }
 .map-label.on { color: var(--accent-2); font-size: 14px; }
 .mapdemo-phone { justify-self: center; }
-.mapdemo-phone .phone { width: min(320px, 80vw); }
+.mapdemo-phone .phone { width: clamp(250px, min(22vw, calc((100svh - 120px) * 9 / 19)), 330px); }
+@media (max-width: 960px) { .mapdemo-phone .phone { width: min(330px, 80vw); } }
 @media (max-width: 960px) { .mapdemo-grid { grid-template-columns: 1fr; } .map-stage { height: 460px; } }
 
 .board { margin-top: 44px; background: #0a0908; border: 1px solid var(--line-2); border-radius: 24px; padding: 28px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 50px 100px -50px rgba(255,107,61,0.5); }
@@ -368,3 +371,14 @@ section { padding: clamp(80px, 12vw, 150px) 0; position: relative; }
 .out p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
 .out code { font-size: 13px; color: var(--accent); }
 @media (max-width: 900px) { .outs { grid-template-columns: 1fr; } }
+
+/* Laptops: the whole hero fits in the first screen. */
+@media (min-width: 961px) {
+  .hero { min-height: 0; height: 100svh; max-height: 1100px; padding: 84px 0 22px; }
+  .hero-title { font-size: clamp(48px, min(7vw, 12.5svh), 118px); margin: 18px 0 18px; }
+  .hero-sub { font-size: clamp(15.5px, min(1.5vw, 2.5svh), 20px); margin-bottom: clamp(16px, 3svh, 34px); }
+  .hero-facts { margin-top: clamp(14px, 2.6svh, 30px); }
+  .phone { width: clamp(230px, min(27vw, calc((100svh - 160px) * 9 / 19)), 410px); border-radius: clamp(34px, 4svh, 46px); }
+  .phone-cap { max-width: none; margin-top: 12px; justify-content: center; text-align: center; font-size: 13px; }
+}
+@media (min-width: 961px) and (max-height: 560px) { .hero { height: auto; } }

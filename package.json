@@ -50,5 +50,8 @@
   "homepage": "https://github.com/Rudrasamadhiya/onepeek#readme",
   "bugs": {
     "url": "https://github.com/Rudrasamadhiya/onepeek/issues"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
   }
 }

@@ -74,8 +74,7 @@ export default function Hero() {
         <motion.div className="hero-phone-wrap" style={{ y: phoneY }} initial={{ opacity: 0, y: 60, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: 0.5, duration: 1.2, ease }}>
           <Phone delay={900} />
           <p className="phone-cap">
-            <span className="live-dot" /> Live, not a video: Instant Kirana, a real Expo app, as one onepeek file. Tap anything.
-            <a href={asset(DEMO_MAP)} target="_blank" rel="noreferrer">Open the full file, with its 3D map ↗</a>
+            <span className="live-dot" /> Live: Instant Kirana, a real Expo app. Tap anything. <a href={asset(DEMO_MAP)} target="_blank" rel="noreferrer">Open with its map ↗</a>
           </p>
         </motion.div>
       </div>

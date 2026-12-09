@@ -1,0 +1,42 @@
+name: App compatibility
+description: Your app builds but a screen doesn't open, looks wrong, or a library isn't supported.
+labels: [compat, triage]
+body:
+  - type: markdown
+    attributes:
+      value: These reports are how onepeek learns new apps. A screenshot of the broken screen and the library involved help most.
+  - type: textarea
+    id: what
+    attributes:
+      label: Which screen or library, and what's wrong
+      placeholder: The Map screen is blank. It uses react-native-maps 1.18.
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Errors in the browser console
+      description: Open the built file, press F12, Console tab. Paste any red lines.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: onepeek version
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: App type
+      options: [Expo (expo-router), Expo (React Navigation), Bare React Native, Other / not sure]
+    validations:
+      required: true
+  - type: input
+    id: sdk
+    attributes:
+      label: Expo SDK / React Native version
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots
+      description: Of the broken screen in the file, and the same screen on a phone if you can. Hide personal data.
