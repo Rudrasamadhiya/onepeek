@@ -43,7 +43,6 @@ export default function Board() {
     ["npm downloads · 7 days", n(s.week)],
     ["GitHub stars", n(s.stars)],
     ["Latest version", `V${s.version ?? VERSION}`],
-    ["Price", "FREE MIT"],
   ];
   return (
     <section className="numbers" id="numbers">

@@ -28,7 +28,7 @@ export default function MapDemo() {
         <p className="eyebrow">The map, live</p>
         <Title>Every screen. *Every button.*</Title>
         <p className="lead">
-          Every file carries a 3D map of the app: each screen a node, each button that leads somewhere a line. This is Instant Kirana&apos;s real map, as <code>npx onepeek map</code> found it: {SCREENS.length} screens, {LINKS.length} connections. <b>Drag to orbit. Click a screen to open it on the phone.</b>
+          Every file carries a 3D map of the app: each screen a node, each button that leads somewhere a line. This is Instant Kirana&apos;s real map, as <code>npx onepeek map</code> found it: {SCREENS.length} screens, {LINKS.length} connections. <b>Drag to orbit. Click or tap a screen to open it on the phone.</b>
         </p>
         <div className="mapdemo-grid">
           <div className="map-stage">

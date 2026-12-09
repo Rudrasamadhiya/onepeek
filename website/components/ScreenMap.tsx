@@ -1,7 +1,7 @@
 "use client";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { LINKS, SCREENS } from "@/lib/kirana-map";
 
@@ -64,6 +64,8 @@ function Node({ id, name, p, active, hover, onHover, onPick }: { id: string; nam
 export default function ScreenMap({ active, onPick }: { active: string | null; onPick: (id: string) => void }) {
   const pos = useMemo(layout, []);
   const [hover, setHover] = useState<string | null>(null);
+  const [touch, setTouch] = useState(false);
+  useEffect(() => setTouch(matchMedia("(hover: none)").matches), []);
   const focus = hover ?? active;
   return (
     <Canvas camera={{ position: [0, 0.6, 8.2], fov: 48 }} dpr={[1, 1.75]} gl={{ alpha: true, antialias: true }}>
@@ -71,7 +73,7 @@ export default function ScreenMap({ active, onPick }: { active: string | null; o
       <pointLight position={[5, 5, 5]} intensity={60} color="#ffb547" />
       {LINKS.map(([a, b]) => <Edge key={a + b} a={pos[a]} b={pos[b]} hot={a === focus || b === focus} />)}
       {SCREENS.map((s) => <Node key={s.id} id={s.id} name={s.name} p={pos[s.id]} active={active === s.id} hover={hover === s.id} onHover={setHover} onPick={onPick} />)}
-      <OrbitControls enableZoom={false} enablePan={false} autoRotate={!hover} autoRotateSpeed={0.7} rotateSpeed={0.6} />
+      <OrbitControls enableZoom={false} enablePan={false} enableRotate={!touch} autoRotate={!hover} autoRotateSpeed={0.7} rotateSpeed={0.6} />
     </Canvas>
   );
 }

@@ -303,19 +303,31 @@ function finish({ root, outDir, graph, name, expo, pg, view, t0 }, opts) {
     if (recording.paths) for (const p of recording.paths) { const r = graph.routes.find((x) => x.dynamic && matchRoute(p, graph.routes) === x.id); if (r && !r.sample) r.sample = p; }
   } else log.info('No recording: screens open with a demo user and empty data. `onepeek record` adds real data.');
   const iconFamilies = opts.allAssets ? null : usedIconFamilies(root);
-  const pp = new Progress('Packing', { unit: 'files' });
-  const res = pack({
-    exportDir: outDir, graph, outFile, projectRoot: root, app: { name, icon, version: expo.version || '' }, recording,
-    allowNetwork: !!opts.online, signedIn: !!opts.signedIn, iconFamilies, splash: splashBg, accent,
-    onProgress: (i, n, detail) => pp.update(i, n, detail),
+  // What to write: the preview with the map (one file), the preview alone, or both.
+  const kind = opts.output || 'map';
+  const files = kind === 'both'
+    ? [{ file: outFile, map: false }, { file: outFile.replace(/(\.html?)?$/i, '-map.html'), map: true }]
+    : [{ file: outFile, map: kind !== 'app' }];
+  const results = files.map((f, k) => {
+    const pp = new Progress(files.length > 1 ? `Packing ${path.basename(f.file)}` : 'Packing', { unit: 'files' });
+    const r = pack({
+      exportDir: outDir, graph, outFile: f.file, projectRoot: root, app: { name, icon, version: expo.version || '' }, recording,
+      allowNetwork: !!opts.online, signedIn: !!opts.signedIn, iconFamilies, splash: splashBg, accent, map: f.map,
+      onProgress: (i, n, detail) => pp.update(i, n, detail),
+    });
+    pp.stop(`Packed ${r.files} files${files.length > 1 ? ` · ${f.map ? 'preview + map' : 'preview only'}` : ''}`);
+    return r;
   });
-  pp.stop(`Packed ${res.files} files`);
+  const res = results[0];
   // The export stays in node_modules/.cache/onepeek so an unchanged app is not rebuilt next time.
   if (res.skipped) log.info(`Left out ${(res.skipped / 1048576).toFixed(1)} MB of unused icon fonts (--all-assets keeps them)`);
   const mb = res.bytes / 1048576;
   const shown = path.relative(process.cwd(), outFile) || outFile;
   if (pg) printSummary(pg, graph, view, { file: shown, bytes: res.bytes, seconds: Math.round((Date.now() - (t0 || Date.now())) / 1000), byKind: res.byKind, largest: res.largest });
   else log.ok(`${shown}  ${log.bold(mb.toFixed(1) + ' MB')}`);
+  for (let k = 1; k < files.length; k++) {
+    log.ok(`${path.relative(process.cwd(), files[k].file) || files[k].file}  ${log.bold((results[k].bytes / 1048576).toFixed(1) + ' MB')}  ${log.dim(files[k].map ? 'preview + 3D map' : 'preview only')}`);
+  }
   return { outFile, graph, bytes: res.bytes };
 }
 

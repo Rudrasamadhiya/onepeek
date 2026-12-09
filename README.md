@@ -27,6 +27,7 @@ npx onepeek serve app.html  # open a built file on http://localhost
 | Option | What it does |
 |---|---|
 | `--out <file>` | Output file (default `<app-name>.html`) |
+| `--output <kind>` | `map`: preview + 3D map in one file · `app`: preview only · `both`: `<app>.html` (preview) and `<app>-map.html` (with map). Asked when not given |
 | `--start <path>` | Screen to open first (default `/`) |
 | `--signed-in` | Start already signed in as the recorded or demo user |
 | `--data <file\|none>` | Recording to embed (default `.onepeek/recording.json`) |
@@ -36,6 +37,21 @@ npx onepeek serve app.html  # open a built file on http://localhost
 | `--accent <#hex>` | Viewer accent colour |
 | `--project <dir>` | App folder (default: current folder) |
 | `--verbose`, `--clear`, `--no-minify` | Debugging |
+
+## Choosing the file
+
+When you build, onepeek asks what to make (arrow keys, then Enter):
+
+```
+? What should onepeek make?
+  ❯ Preview + 3D map, one file
+    Preview only
+    Both, as two files
+```
+
+Pass `--output map`, `--output app` or `--output both` to skip the question. With no terminal to ask in (CI, scripts) it makes the first kind.
+
+To put a file on your own page, embed it in an `<iframe>` and add `#embed` to its address (`app.html#embed`): its floating buttons are hidden.
 
 ## Real data with `record`
 

@@ -22,8 +22,8 @@ export const viewport: Viewport = { themeColor: "#0d0c0b", colorScheme: "dark" }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${geist.variable} ${mono.variable}`}>
-      <body>
+    <html lang="en" suppressHydrationWarning className={`${display.variable} ${geist.variable} ${mono.variable}`}>
+      <body suppressHydrationWarning>
         <SmoothScroll>
           <a className="skip" href="#main">Skip to content</a>
           <Spotlight />

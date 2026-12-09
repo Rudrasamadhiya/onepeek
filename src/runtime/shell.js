@@ -257,7 +257,11 @@
   // ── graph ──────────────────────────────────────────────────────────────
   var graph = null;
   var tip = $('#op-tip');
+  // Embedded on another page (file.html#embed): just the app, that page has its own controls.
+  if (/embed/.test(location.hash)) document.body.classList.add('op-embed');
+
   function startGraph() {
+    if (M.noMap || !window.Graph3D) return;
     var links = [];
     var pairs = {};
     G.edges.forEach(function (e) {
@@ -272,7 +276,7 @@
       links: links,
     }, {
       colors: M.colors,
-      insetRight: function () { var p = $('#op-panel'); return window.matchMedia('(max-width: 820px)').matches ? 0 : p.offsetWidth + 20; },
+      insetRight: function () { var p = $('#op-panel'); return window.matchMedia('(max-width: 1180px)').matches ? 0 : p.offsetWidth + 20; },
       onSelect: function (n) { go(byId[n.id]); },
       onHover: function (n) {
         if (!n) { tip.classList.remove('on'); return; }

@@ -62,7 +62,7 @@ function synthIndex(dir) {
   return `<!DOCTYPE html><html><head><style>html,body,#root{height:100%;margin:0}body{overflow:hidden}#root{display:flex}</style>${css}</head><body><div id="root"></div>${scripts.map((s) => `<script src="${s}" defer></script>`).join('')}</body></html>`;
 }
 
-function pack({ exportDir, graph, outFile, app, projectRoot, recording, splash, accent, allowNetwork, signedIn, iconFamilies, onProgress }) {
+function pack({ exportDir, graph, outFile, app, projectRoot, recording, splash, accent, allowNetwork, signedIn, iconFamilies, onProgress, map = true }) {
   // Expo "server" output keeps the web app in client/.
   if (!fs.existsSync(path.join(exportDir, 'index.html')) && fs.existsSync(path.join(exportDir, 'client', '_expo'))) exportDir = path.join(exportDir, 'client');
   const indexHtml = fs.existsSync(path.join(exportDir, 'index.html')) ? fs.readFileSync(path.join(exportDir, 'index.html'), 'utf8') : synthIndex(exportDir);
@@ -156,6 +156,7 @@ function pack({ exportDir, graph, outFile, app, projectRoot, recording, splash, 
     device: { w: 390, h: 844 },
     allowNetwork: !!allowNetwork,
     signedIn: !!signedIn,
+    noMap: !map,
   };
 
   const icon = app.icon || '';
@@ -169,7 +170,7 @@ function pack({ exportDir, graph, outFile, app, projectRoot, recording, splash, 
 ${icon ? `<link rel="icon" href="${icon}">` : ''}
 <style>:root{--accent:${accent || '#6d5cff'};--splash:${splash || '#ffffff'}}
 ${fs.readFileSync(path.join(RT, 'shell.css'), 'utf8')}</style>
-</head><body>
+</head><body${map ? '' : ' class="op-nomap"'}>
 <div id="op-bg"></div>
 <div id="op-app">
   <section id="op-stage">
@@ -198,7 +199,7 @@ ${fs.readFileSync(path.join(RT, 'shell.css'), 'utf8')}</style>
   </aside>
 </div>
 <div id="op-dock">
-  <button data-toggle="show-map" aria-label="Screen map">${ICONS.map}</button>
+  ${map ? `<button data-toggle="show-map" aria-label="Screen map">${ICONS.map}</button>` : `<button aria-label="Back" onclick="document.getElementById('op-back').click()">${ICONS.back}</button>`}
   <button data-toggle="show-list" aria-label="All screens">${ICONS.list}</button>
   <button id="op-restart-m" aria-label="Restart" onclick="document.getElementById('op-restart').click()">${ICONS.restart}</button>
 </div>
@@ -206,7 +207,7 @@ ${fs.readFileSync(path.join(RT, 'shell.css'), 'utf8')}</style>
 <div id="op-tip"></div>
 <script type="application/json" id="op-manifest">${JSON.stringify(manifest).replace(/</g, '\\u003c')}</script>
 ${blobs.join('\n')}
-<script>${fs.readFileSync(path.join(RT, 'graph3d.js'), 'utf8')}</script>
+${map ? `<script>${fs.readFileSync(path.join(RT, 'graph3d.js'), 'utf8')}</script>` : ''}
 <script>${fs.readFileSync(path.join(RT, 'shell.js'), 'utf8')}</script>
 </body></html>`;
   fs.mkdirSync(path.dirname(outFile), { recursive: true });

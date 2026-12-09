@@ -4,7 +4,7 @@ import { motion, useScroll, useTransform } from "motion/react";
 import { useRef, useState } from "react";
 import { NPM, VERSION, asset } from "@/lib/site";
 import CopyCmd from "./CopyCmd";
-import Phone, { DEMO } from "./Phone";
+import Phone, { DEMO_MAP } from "./Phone";
 
 const HeroScene = dynamic(() => import("./HeroScene"), { ssr: false });
 
@@ -75,7 +75,7 @@ export default function Hero() {
           <Phone delay={900} />
           <p className="phone-cap">
             <span className="live-dot" /> Live, not a video: Instant Kirana, a real Expo app, as one onepeek file. Tap anything.
-            <a href={asset(DEMO)} target="_blank" rel="noreferrer">Open full screen ↗</a>
+            <a href={asset(DEMO_MAP)} target="_blank" rel="noreferrer">Open the full file, with its 3D map ↗</a>
           </p>
         </motion.div>
       </div>
