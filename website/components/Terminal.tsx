@@ -14,6 +14,9 @@ const LINES: [string, string][] = [
   ["dim", "  Mapped 214 files · 9 screens · 31 components · 64 connections"],
   ["ok", "✓ Data: REST (axios) · Supabase · AsyncStorage"],
   ["dim", "  The file works offline: nothing in it reaches the network."],
+  ["q", "? The app signs in (Login) and has no recorded data yet. Record first?"],
+  ["pick", "  ❯ Yes, record real data"],
+  ["dim", "    No, build now"],
   ["bar", "  Building 100% · components 31/31 · screens 9/9"],
   ["ok", "✓ Packed 77 files"],
   ["gap", ""],
@@ -51,7 +54,7 @@ export default function Terminal() {
           <ol className="steps">
             <li><b>Run it in your app folder and pick your file.</b> One file with the app and its 3D map, the app alone, or both. Then onepeek maps every screen, component and connection, then builds the app for the browser with your own code, nothing redrawn.</li>
             <li><b>Watch it build.</b> Live progress by component and screen, then a tree of every screen with its size. Anything broken is listed, not fatal.</li>
-            <li><b>Add real data, once.</b> <code>npx onepeek record</code>: sign in with a demo account and visit a few screens. Those responses go into the file and replay offline.</li>
+            <li><b>Add real data, once.</b> If the app signs in, onepeek offers to record first: sign in with a demo account and visit a few screens. Those responses go into the file and replay offline. It only asks until a recording exists.</li>
             <li><b>Send the file.</b> Chat, email, a drive link. It opens in any browser, on a phone or a laptop. Nobody installs anything.</li>
           </ol>
         </div>

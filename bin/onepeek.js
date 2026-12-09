@@ -20,6 +20,8 @@ ${log.bold('Options')}
   --name <text>       app name shown in the viewer
   --accent <#hex>     viewer accent color
   --data <file|none>  recording to embed (default: .onepeek/recording.json)
+  --record            app signs in and nothing is recorded yet: record first
+  --no-record         build with a demo user, don't ask
   --online            let unrecorded requests reach the network
   --stub <module>     treat a native-only module as a no-op (repeatable)
   --no-minify         readable bundle, for debugging
@@ -34,6 +36,8 @@ function parse(argv) {
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const k = a.slice(2);
     if (k === 'no-minify') o.minify = false;
+    else if (k === 'no-record') o.record = false;
+    else if (k === 'record') o.record = true;
     else if (k === 'signed-in') o.signedIn = true;
     else if (k === 'all-assets') o.allAssets = true;
     else if (['clear', 'verbose', 'keep', 'help', 'online', 'signed-in', 'all-assets'].includes(k)) o[k] = true;
