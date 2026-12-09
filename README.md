@@ -31,6 +31,7 @@ npx onepeek serve app.html  # open a built file on http://localhost
 | `--start <path>` | Screen to open first (default `/`) |
 | `--signed-in` | Start already signed in as the recorded or demo user |
 | `--data <file\|none>` | Recording to embed (default `.onepeek/recording.json`) |
+| `--record` / `--no-record` | App signs in and nothing is recorded: record first / don't ask |
 | `--online` | Let requests that weren't recorded reach the network |
 | `--stub <module>` | Treat a native-only module as a no-op (repeatable) |
 | `--all-assets` | Keep icon fonts the app doesn't seem to use |
@@ -54,6 +55,16 @@ Pass `--output map`, `--output app` or `--output both` to skip the question. Wit
 To put a file on your own page, embed it in an `<iframe>` and add `#embed` to its address (`app.html#embed`): its floating buttons are hidden.
 
 ## Real data with `record`
+
+When the app has a sign-in screen and nothing has been recorded yet, `npx onepeek` asks before it builds:
+
+```
+? The app signs in (Login) and has no recorded data yet. Record a demo session first?
+  ❯ Yes, record real data
+    No, build now
+```
+
+Once a recording exists it stops asking. `--record` / `--no-record` answer up front; scripts and CI are never asked and never record. To record again, run it yourself:
 
 ```bash
 npx onepeek record

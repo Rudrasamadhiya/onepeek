@@ -227,6 +227,9 @@ async function prepare(opts) {
   mp.stop(`${graph.routes.length} screens, ${graph.edges.length} connections (${graph.router})`);
   if (!graph.routes.length) log.info('No screens found. The app still builds; the map will be empty.');
 
+  const record = await wantsRecording(root, graph, opts);
+  if (record) opts.recording = true;
+
   // 2 · every file of the app: what it is, and which screens need it
   const pg = projectGraph(root, graph);
   const c = pg.counts;
@@ -281,12 +284,37 @@ async function prepare(opts) {
     try { fs.writeFileSync(probFile, JSON.stringify(view.broken)); } catch {}
     if (outDir === reuseDir) fs.writeFileSync(stampFile, JSON.stringify({ stamp, stubbed: view.stubbed, broken: view.broken, missing: view.missing }));
   }
-  return { root, outDir, graph, name, expo, info, pg, view, t0 };
+  return { root, outDir, graph, name, expo, info, pg, view, t0, record };
 }
 
 async function build(opts) {
   const ctx = await prepare(opts);
+  // The app signs in and nothing was recorded yet: record now, on the build we just made.
+  if (ctx.record) return require('./record').record(opts, { prepare: async () => ctx, finish });
   return finish(ctx, opts);
+}
+
+/**
+ * Before the build: an app with a sign-in screen and no recording would show empty
+ * screens, so offer to record a demo session. Asked only in a terminal; --record and
+ * --no-record answer it up front. Never asked in CI or scripts, so nothing waits forever.
+ */
+async function wantsRecording(root, graph, opts) {
+  if (opts.recording || opts.record === false || opts.data) return false;
+  if (fs.existsSync(path.resolve(root, '.onepeek/recording.json'))) return false;
+  const signIn = graph.routes.filter((r) => r.kind === 'auth');
+  if (!signIn.length) return false;
+  if (opts.record === true) return true;
+  if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.CI) {
+    log.info(`Sign-in screen found (${signIn[0].name}) and no recording: building with a demo user. \`onepeek record\` adds real data.`);
+    return false;
+  }
+  const names = signIn.slice(0, 2).map((r) => r.name).join(', ');
+  console.log('');
+  return require('./prompt').select(`The app signs in (${names}) and has no recorded data yet. Record a demo session first?`, [
+    { value: true, title: 'Yes, record real data', hint: 'opens on localhost: sign in with a demo account, visit screens, Save & build' },
+    { value: false, title: 'No, build now', hint: 'screens open with a demo user and empty data' },
+  ]);
 }
 
 function finish({ root, outDir, graph, name, expo, pg, view, t0 }, opts) {

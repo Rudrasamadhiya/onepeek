@@ -14,7 +14,10 @@ async function record(opts, { prepare, finish }) {
   opts.recording = true;
   const ctx = await prepare(opts); // { root, outDir, graph, name, expo }
   const recFile = path.resolve(ctx.root, '.onepeek/recording.json');
-  const indexHtml = fs.readFileSync(path.join(ctx.outDir, 'index.html'), 'utf8');
+  // Expo's server output puts the web files in client/ and writes no index.html.
+  let webDir = ctx.outDir;
+  if (!fs.existsSync(path.join(webDir, 'index.html')) && fs.existsSync(path.join(webDir, 'client', '_expo'))) webDir = path.join(webDir, 'client');
+  const indexHtml = fs.existsSync(path.join(webDir, 'index.html')) ? fs.readFileSync(path.join(webDir, 'index.html'), 'utf8') : require('./pack').synthIndex(webDir);
   const inject = `<script>window.__onepeekBoot={mode:'record'}</script><script src="/__onepeek/net.js"></script><script src="/__onepeek/recorder.js"></script>`;
   const page = indexHtml.replace(/<script/i, inject + '<script');
   const rt = (f) => fs.readFileSync(path.join(__dirname, 'runtime', f));
@@ -49,7 +52,7 @@ async function record(opts, { prepare, finish }) {
       res.writeHead(200, { 'content-type': 'text/javascript' });
       return res.end(rt(path.basename(url)));
     }
-    let file = path.join(ctx.outDir, url);
+    let file = path.join(webDir, url);
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory() || url === '/' || url === '/index.html') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(page);

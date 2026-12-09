@@ -30,6 +30,8 @@ const OPTIONS: [string, string][] = [
   ["--accent <#hex>", "Viewer accent colour."],
   ["--signed-in", "Start already signed in as the recorded or demo user."],
   ["--data <file|none>", "Recording to embed. Default: .onepeek/recording.json."],
+  ["--record", "The app signs in and nothing is recorded yet: record a demo session before building, without asking."],
+  ["--no-record", "Build with a demo user and don't ask about recording."],
   ["--online", "Let requests that weren't recorded reach the network."],
   ["--stub <module>", "Treat a native-only module as a no-op. Repeatable."],
   ["--all-assets", "Keep icon fonts the app doesn't seem to use."],
@@ -78,7 +80,7 @@ export default function Docs() {
         <ol className="docs-steps">
           <li><b>Open a terminal in the app folder</b> (where its <code>package.json</code> is).</li>
           <li><b>Build:</b> <code>npx onepeek</code>. You get <code>&lt;app-name&gt;.html</code> next to the project.</li>
-          <li><b>Optional, real data:</b> <code>npx onepeek record</code>, sign in with a demo account, visit a few screens, click Save &amp; build.</li>
+          <li><b>Real data:</b> if the app signs in, onepeek offers to record first. Say yes, sign in with a demo account, visit a few screens, click Save &amp; build.</li>
           <li><b>Send the file.</b> It opens in any browser, offline.</li>
         </ol>
 
@@ -99,6 +101,9 @@ export default function Docs() {
         <CodeBlock code={'$ npx onepeek --out demo.html --start /store --name "My App" --accent "#ff6b3d"'} />
 
         <H id="record">Real data with record</H>
+        <p>You rarely need to start it yourself. When the app has a sign-in screen and nothing has been recorded yet, <code>npx onepeek</code> asks before it builds:</p>
+        <CodeBlock label="terminal" code={"? The app signs in (Login) and has no recorded data yet. Record a demo session first?\n  ❯ Yes, record real data   opens on localhost: sign in with a demo account, visit screens, Save & build\n    No, build now            screens open with a demo user and empty data"} />
+        <p>Once a recording exists it doesn&apos;t ask again. <code>--record</code> and <code>--no-record</code> answer it up front; scripts and CI are never asked and never record. To record again later, run it directly:</p>
         <CodeBlock code="$ npx onepeek record" />
         <ol className="docs-steps">
           <li>Open <code>http://localhost:8099</code> and sign in with a <b>demo account</b>.</li>

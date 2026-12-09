@@ -226,4 +226,4 @@ ${map ? `<script>${fs.readFileSync(path.join(RT, 'graph3d.js'), 'utf8')}</script
 
 function esc(s) { return String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
-module.exports = { pack, rewriteBundle };
+module.exports = { pack, rewriteBundle, synthIndex };
