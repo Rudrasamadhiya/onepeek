@@ -1,0 +1,54 @@
+{
+  "name": "onepeek",
+  "version": "0.1.0",
+  "description": "Your whole React Native / Expo app in one shareable HTML file: real screens, real animations, sign-in bypass, offline data, and a 3D map of every screen and button.",
+  "bin": {
+    "onepeek": "bin/onepeek.js"
+  },
+  "type": "commonjs",
+  "files": [
+    "bin",
+    "src",
+    "shims",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "expo-router",
+    "preview",
+    "share",
+    "html",
+    "prototype",
+    "offline",
+    "navigation",
+    "graph",
+    "demo",
+    "single-file"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@babel/parser": "^7.25.0",
+    "@babel/traverse": "^7.25.0"
+  },
+  "peerDependencies": {
+    "expo": ">=50"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rudrasamadhiya/onepeek.git"
+  },
+  "homepage": "https://github.com/Rudrasamadhiya/onepeek#readme",
+  "bugs": {
+    "url": "https://github.com/Rudrasamadhiya/onepeek/issues"
+  }
+}
