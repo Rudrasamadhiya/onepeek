@@ -8,7 +8,7 @@
     <video:video>
       <video:thumbnail_loc>https://rudrasamadhiya.github.io/onepeek/video/poster.jpg</video:thumbnail_loc>
       <video:title>onepeek: your whole React Native app in one HTML file</video:title>
-      <video:description>A one-minute film: npx onepeek turns any React Native or Expo app into one offline HTML file anyone can tap through, with a 3D map of every screen. No APK, TestFlight or Expo Go.</video:description>
+      <video:description>A one-minute video: npx onepeek turns any React Native or Expo app into one offline HTML file anyone can tap through, with a 3D map of every screen. No APK, TestFlight or Expo Go.</video:description>
       <video:content_loc>https://rudrasamadhiya.github.io/onepeek/video/onepeek.mp4</video:content_loc>
       <video:duration>66</video:duration>
     </video:video>

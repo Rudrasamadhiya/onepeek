@@ -37,7 +37,7 @@ export default function Nav() {
         <div className="nav-links">
           {LINKS.map(([t, h]) => <Link key={h} href={h}>{t}</Link>)}
           <Link href="/docs/">Docs</Link>
-          <a href={asset("/video/")}>Film</a>
+          <a href={asset("/video/")}>Video</a>
         </div>
         <div className="nav-right">
           <a className="btn btn-ghost btn-sm" href={NPM}>npm</a>
