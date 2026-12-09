@@ -9,6 +9,7 @@ const TOC: [string, string][] = [
   ["install", "Install"],
   ["quick-start", "Quick start"],
   ["commands", "Commands"],
+  ["output", "Choosing the file"],
   ["options", "Options"],
   ["record", "Real data with record"],
   ["build-view", "While it builds"],
@@ -23,6 +24,7 @@ const TOC: [string, string][] = [
 const OPTIONS: [string, string][] = [
   ["--project <dir>", "App folder. Default: the current folder."],
   ["--out <file>", "Output file. Default: <app-name>.html."],
+  ["--output <kind>", "map: preview + 3D map in one file. app: preview only. both: <app>.html (preview) and <app>-map.html (with map). Asked when not given."],
   ["--start <path>", "Screen to open first. Default: /."],
   ["--name <text>", "App name shown in the viewer."],
   ["--accent <#hex>", "Viewer accent colour."],
@@ -82,6 +84,13 @@ export default function Docs() {
 
         <H id="commands">Commands</H>
         <CodeBlock code={"$ npx onepeek                 # build <app-name>.html from the app in this folder\n$ npx onepeek record          # sign in once with a demo account; real data goes into the file\n$ npx onepeek map             # print every screen and the buttons that link them\n$ npx onepeek map --json m.json  # the same map as JSON\n$ npx onepeek serve app.html  # open a built file on http://localhost"} />
+
+        <H id="output">Choosing the file</H>
+        <p>When you build, onepeek asks what to make. Move with the arrow keys and press Enter:</p>
+        <CodeBlock label="terminal" code={"? What should onepeek make? (↑↓ then Enter)\n  ❯ Preview + 3D map, one file   app.html: tap through the app beside a map of every screen\n    Preview only                 app.html: just the app in a phone, simplest to share\n    Both, as two files           app.html (preview) + app-map.html (preview with map)"} />
+        <p>Skip the question with a flag. Where there is no terminal to ask in (CI, scripts), onepeek makes the first kind.</p>
+        <CodeBlock code={"$ npx onepeek --output map    # one file, preview + 3D map\n$ npx onepeek --output app    # one file, preview only\n$ npx onepeek --output both   # app.html and app-map.html"} />
+        <p>A file can also be embedded on your own page in an <code>&lt;iframe&gt;</code>. Add <code>#embed</code> to its address to hide its floating buttons: <code>&lt;iframe src=&quot;app.html#embed&quot;&gt;</code>.</p>
 
         <H id="options">Options</H>
         <div className="docs-table">

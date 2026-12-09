@@ -261,3 +261,35 @@ export function Faq() {
     </section>
   );
 }
+
+const OUTS = [
+  { t: "Preview + 3D map", d: "One file: the app in a phone, beside the map of every screen and the buttons on the current one. Best for reviews and handovers.", flag: "--output map", files: [["app.html", true, true]] },
+  { t: "Preview only", d: "One file: just the app, full screen on phones and in a phone frame on laptops. Best for showing people.", flag: "--output app", files: [["app.html", true, false]] },
+  { t: "Both", d: "Two files: the clean preview to send around, and the one with the map for your team.", flag: "--output both", files: [["app.html", true, false], ["app-map.html", false, true]] },
+] as const;
+
+export function Outputs() {
+  return (
+    <section className="outputs" id="outputs">
+      <div className="wrap">
+        <p className="eyebrow">Pick your file</p>
+        <Title>The map is *optional.*</Title>
+        <p className="lead">Not everyone you send it to needs the map. onepeek asks when you build, the way create-vite asks for a framework, or you pass the choice as a flag.</p>
+        <div className="outs">
+          {OUTS.map((o, i) => (
+            <Reveal key={o.t} delay={i * 0.08}>
+              <Tilt className="out">
+                <div className="files" aria-hidden="true">
+                  {o.files.map(([n, hot, map]) => <span key={n} className={`f ${hot ? "hot" : ""}`}><i />{map && <i />}{n}</span>)}
+                </div>
+                <h3>{o.t}</h3>
+                <p>{o.d}</p>
+                <code>npx onepeek {o.flag}</code>
+              </Tilt>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

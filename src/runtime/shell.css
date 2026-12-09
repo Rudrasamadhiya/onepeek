@@ -85,6 +85,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
  #op-bottom{display:none}
 }
 @media (min-width:821px){.op-close{display:none!important}}
+/* Laptops and small windows: keep the phone, give the map room. */
+@media (min-width:821px) and (max-width:1180px){
+ #op-top{gap:10px;min-width:0}
+ #op-top>div:not(#op-actions){min-width:0}
+ #op-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #op-stats{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .op-pill{font-size:0;gap:0;padding:0 11px}
+ .op-pill svg{width:17px;height:17px}
+ #op-panel{left:14px;right:14px;top:auto;width:auto;max-height:44%}
+ #op-legend{flex-wrap:wrap;right:16px}
+}
+@media (min-width:821px) and (max-height:620px){ #op-side{padding-top:12px} #op-top{padding-bottom:8px} #op-top img{width:36px;height:36px} }
+
 
 #op-crash{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(246,246,250,.96);backdrop-filter:blur(6px)}
 .op-crash-card{width:100%;max-width:300px;text-align:center;font:14px/1.45 -apple-system,system-ui,sans-serif;color:#1c1c28}
@@ -97,3 +110,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .op-crash-actions button{appearance:none;border:0;border-radius:12px;padding:11px 14px;font:600 14px system-ui;background:#ececf4;color:#1c1c28;cursor:pointer}
 .op-crash-actions button:first-child{background:var(--accent,#6d5cff);color:#fff}
 .op-crash-tag{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(255,120,90,.12);color:#ff9d84;font-size:12px;line-height:1.4}
+
+/* Preview only (--output app): the phone alone, with a small toolbar beside it. */
+.op-nomap #op-app{display:block}
+.op-nomap #op-stage{position:fixed;inset:0}
+.op-nomap #op-side{display:none}
+.op-nomap #op-dock{position:fixed;z-index:11;display:flex;flex-direction:column;gap:8px;right:max(16px,calc(50% - 300px));top:50%;transform:translateY(-50%)}
+.op-nomap #op-dock button{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(15,17,32,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.35);color:#fff;transition:background .15s,transform .15s}
+.op-nomap #op-dock button:hover{background:rgba(40,44,70,.9);transform:scale(1.06)}
+.op-nomap #op-dock svg{width:20px;height:20px}
+@media (max-width:820px){.op-nomap #op-dock{top:auto;transform:none;right:14px;bottom:calc(84px + env(safe-area-inset-bottom))}}
+.op-embed #op-dock{display:none!important}

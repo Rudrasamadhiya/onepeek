@@ -13,6 +13,9 @@ ${log.bold('Usage')}
 ${log.bold('Options')}
   --project <dir>     app folder (default: current folder)
   --out <file>        output file (default: <app-name>.html)
+  --output <kind>     map: preview + 3D map in one file · app: preview only
+                      both: <app>.html (preview) + <app>-map.html (with map)
+                      (asked when you don't pass it)
   --start <path>      screen to open first (default: /)
   --name <text>       app name shown in the viewer
   --accent <#hex>     viewer accent color
@@ -47,10 +50,11 @@ function parse(argv) {
   try {
     if (cmd === 'build') {
       const { build } = require('../src/build');
-      const t = Date.now();
-      const r = await build(o);
+      o.output = await require('../src/prompt').askOutput(o);
+      await build(o);
     } else if (cmd === 'record') {
       const { prepare, finish } = require('../src/build');
+      o.output = await require('../src/prompt').askOutput(o);
       await require('../src/record').record(o, { prepare, finish });
     } else if (cmd === 'map') {
       const { scan } = require('../src/scan');

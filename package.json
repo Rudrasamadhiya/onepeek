@@ -1,6 +1,6 @@
 {
   "name": "onepeek",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your whole React Native / Expo app in one shareable HTML file: real screens, real animations, sign-in bypass, offline data, and a 3D map of every screen and button.",
   "bin": {
     "onepeek": "bin/onepeek.js"

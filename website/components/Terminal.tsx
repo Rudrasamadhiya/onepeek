@@ -6,6 +6,10 @@ import { Title } from "./Sections";
 // What a build prints, line by line. Same shape as the real CLI output.
 const LINES: [string, string][] = [
   ["cmd", "npx onepeek"],
+  ["q", "? What should onepeek make? (↑↓ then Enter)"],
+  ["pick", "  ❯ Preview + 3D map, one file"],
+  ["dim", "    Preview only"],
+  ["dim", "    Both, as two files"],
   ["ok", "✓ Corner Shop · Expo SDK 54 · React Navigation"],
   ["dim", "  Mapped 214 files · 9 screens · 31 components · 64 connections"],
   ["ok", "✓ Data: REST (axios) · Supabase · AsyncStorage"],
@@ -45,7 +49,7 @@ export default function Terminal() {
           <p className="eyebrow">How it works</p>
           <Title>One command. *One file.*</Title>
           <ol className="steps">
-            <li><b>Run it in your app folder.</b> onepeek maps every screen, component and connection, then builds the app for the browser with your own code, nothing redrawn.</li>
+            <li><b>Run it in your app folder and pick your file.</b> One file with the app and its 3D map, the app alone, or both. Then onepeek maps every screen, component and connection, then builds the app for the browser with your own code, nothing redrawn.</li>
             <li><b>Watch it build.</b> Live progress by component and screen, then a tree of every screen with its size. Anything broken is listed, not fatal.</li>
             <li><b>Add real data, once.</b> <code>npx onepeek record</code>: sign in with a demo account and visit a few screens. Those responses go into the file and replay offline.</li>
             <li><b>Send the file.</b> Chat, email, a drive link. It opens in any browser, on a phone or a laptop. Nobody installs anything.</li>
