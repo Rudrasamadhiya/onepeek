@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Pocket Notes" android:theme="@style/Theme.MaterialComponents.DayNight.DarkActionBar">
+        <activity android:name=".SignInActivity" android:exported="true" android:label="Sign in">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".NotesActivity" android:label="My notes" />
+        <activity android:name=".NoteActivity" android:label="Note" />
+        <activity android:name=".SettingsActivity" android:label="Settings" />
+        <activity android:name=".AboutActivity" android:label="About" />
+    </application>
+</manifest>

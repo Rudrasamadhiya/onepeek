@@ -1,0 +1,16 @@
+name: onepeek
+description: Turn your Flutter app into one HTML file anyone can tap through, with a 3D map of every screen. Runs your app in Chrome on your computer, no phone needed.
+version: 0.1.0
+homepage: https://rudrasamadhiya.github.io/onepeek/
+repository: https://github.com/Rudrasamadhiya/onepeek
+issue_tracker: https://github.com/Rudrasamadhiya/onepeek/issues
+topics: [flutter, preview, demo, prototype, html]
+
+environment:
+  sdk: ^3.4.0
+
+executables:
+  onepeek: onepeek
+
+dev_dependencies:
+  test: ^1.25.0

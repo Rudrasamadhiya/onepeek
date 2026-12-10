@@ -1,0 +1,96 @@
+# Runs onepeek on well-known open-source apps, on GitHub's machines, and keeps the HTML files.
+# Start it from the Actions tab ("Try on real apps" → Run workflow). The apps are downloaded
+# read-only (a shallow git clone); nothing is forked, starred or sent back to them.
+name: Try on real apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes per app (at most)
+        default: "8"
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter · ${{ matrix.app.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - { name: material-3-demo, repo: flutter/samples, dir: material_3_demo }
+          - { name: navigation-and-routing, repo: flutter/samples, dir: navigation_and_routing }
+          - { name: form-app, repo: flutter/samples, dir: form_app }
+          - { name: cupertino-gallery, repo: flutter/samples, dir: cupertino_gallery }
+          - { name: animations, repo: flutter/samples, dir: animations }
+          - { name: testing-app, repo: flutter/samples, dir: testing_app }
+          - { name: compass-app, repo: flutter/samples, dir: compass_app/app }
+          - { name: flutter-deer, repo: simplezhli/flutter_deer, dir: . }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: onepeek }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Get the app
+        run: git clone --depth 1 "https://github.com/${{ matrix.app.repo }}.git" app-src
+      - name: Run onepeek
+        working-directory: app-src/${{ matrix.app.dir }}
+        run: |
+          (cd "$GITHUB_WORKSPACE/onepeek/flutter" && dart pub get)
+          [ -d web ] || flutter create --platforms web .
+          flutter pub get
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          dart run "$GITHUB_WORKSPACE/onepeek/flutter/bin/onepeek.dart" . \
+            --minutes "${{ inputs.minutes }}" -o "$GITHUB_WORKSPACE/out/${{ matrix.app.name }}.html" | tee "$GITHUB_WORKSPACE/out/log.txt"
+          echo "**Flutter · ${{ matrix.app.name }}**: $(grep '^Done:' "$GITHUB_WORKSPACE/out/log.txt" | sed 's/^Done: [^ ]* *//')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flutter-${{ matrix.app.name }}
+          path: out/
+          if-no-files-found: ignore
+
+  android:
+    name: Android · ${{ matrix.app.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - { name: architecture-samples, repo: android/architecture-samples, dir: . }
+          - { name: sunflower, repo: android/sunflower, dir: . }
+          - { name: jetsnack, repo: android/compose-samples, dir: Jetsnack }
+          - { name: jetnews, repo: android/compose-samples, dir: JetNews }
+          - { name: reply, repo: android/compose-samples, dir: Reply }
+          - { name: jetchat, repo: android/compose-samples, dir: Jetchat }
+          - { name: nowinandroid, repo: android/nowinandroid, dir: . }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: onepeek }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the onepeek plugin
+        working-directory: onepeek/kotlin
+        run: ./gradlew --no-daemon :gradle-plugin:publishToMavenLocal
+      - name: Get the app
+        run: git clone --depth 1 "https://github.com/${{ matrix.app.repo }}.git" app-src
+      - name: Run onepeek
+        working-directory: app-src/${{ matrix.app.dir }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/onepeek/.github/scripts/add-onepeek.py" .
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          ./gradlew --no-daemon onepeek | tee "$GITHUB_WORKSPACE/out/log.txt"
+          find . -path '*/build/onepeek/*.html' -exec cp {} "$GITHUB_WORKSPACE/out/" \;
+          echo "**Android · ${{ matrix.app.name }}**: $(grep -h 'onepeek: [0-9]* screens' "$GITHUB_WORKSPACE/out/log.txt" | head -1 | sed 's/.*onepeek: //')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.app.name }}
+          path: out/
+          if-no-files-found: ignore

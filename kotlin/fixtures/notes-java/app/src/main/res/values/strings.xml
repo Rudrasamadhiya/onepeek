@@ -1,0 +1,4 @@
+<resources>
+    <string name="email">Email address</string>
+    <string name="sign_in">Sign in</string>
+</resources>

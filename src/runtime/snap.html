@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>%%TITLE%% · interactive preview</title>
+<meta name="description" content="%%TITLE%%: tap through every screen of the app, right in your browser.">
+<meta name="generator" content="onepeek">
+<style>:root{--accent:%%ACCENT%%;--splash:#ffffff}
+%%CSS%%
+/* recorded screens: the screenshot carries the real status bar */
+body.op-snap #op-screen{--sb:0px;background:#000}
+body.op-snap #op-status{display:none}
+#op-snap{position:absolute;inset:0;overflow:hidden}
+#op-snap img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block;user-select:none;-webkit-user-drag:none}
+#op-snap img.op-in{animation:op-snap-in .28s cubic-bezier(.2,.7,.2,1)}
+#op-snap img.op-back{animation:op-snap-back .28s cubic-bezier(.2,.7,.2,1)}
+@keyframes op-snap-in{from{transform:translateX(18%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes op-snap-back{from{transform:translateX(-18%);opacity:.4}to{transform:none;opacity:1}}
+.op-spot{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;border-radius:10px;outline:none}
+.op-spot:hover{background:rgba(109,92,255,.12);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent)}
+.op-spot:active{background:rgba(109,92,255,.22)}
+body.op-hints .op-spot{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 80%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.op-spot.op-ext:hover{box-shadow:inset 0 0 0 2px #f59e0b}
+#op-flash{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:80%;padding:10px 14px;border-radius:12px;background:rgba(10,10,14,.88);color:#fff;font:500 13px/1.35 system-ui,sans-serif;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none;z-index:5}
+#op-flash.on{opacity:1}
+/* rebuilt screens: fixed bars, real scrolling content, every element a real element */
+.op-pg{position:absolute;inset:0;overflow:hidden;background-size:100% 100%;background-repeat:no-repeat}
+.op-pg.op-in{animation:op-snap-in .28s cubic-bezier(.2,.7,.2,1)}
+.op-pg.op-back{animation:op-snap-back .28s cubic-bezier(.2,.7,.2,1)}
+.op-pg-scroll{position:absolute;left:0;right:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;cursor:grab;-webkit-overflow-scrolling:touch}
+.op-pg-scroll::-webkit-scrollbar{display:none}
+.op-pg-scroll.op-drag{cursor:grabbing}
+.op-pg-content{position:relative;width:100%}
+.op-pg-content>img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.op-pg-bar{position:absolute;right:2px;width:3px;border-radius:3px;background:rgba(0,0,0,.35);opacity:0;transition:opacity .4s;pointer-events:none;z-index:4}
+.op-pg-bar.on{opacity:1;transition:opacity .1s}
+.op-txt{position:absolute;color:transparent;white-space:pre;overflow:hidden;line-height:1;font-family:Roboto,system-ui,sans-serif;cursor:text;z-index:1}
+.op-txt::selection{background:color-mix(in srgb,var(--accent) 35%,transparent);color:transparent}
+.op-press{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;outline:none;z-index:2;border-radius:10px;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.op-press::after{content:"";position:absolute;inset:0;background:currentColor;color:#000;opacity:0;transition:opacity .25s}
+.op-press:hover::after{opacity:.04}
+.op-press:active::after,.op-press.op-down::after{opacity:.12;transition:opacity .05s}
+.op-press .op-rip{position:absolute;border-radius:50%;background:rgba(0,0,0,.16);transform:scale(0);animation:op-rip .5s ease-out forwards;pointer-events:none}
+@keyframes op-rip{to{transform:scale(1);opacity:0}}
+body.op-hints .op-press{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 80%,transparent)}
+.op-field{position:absolute;z-index:3;border:0;outline:none;margin:0;background:transparent;color:transparent;caret-color:transparent;font-family:Roboto,system-ui,sans-serif;box-sizing:border-box;border-radius:4px}
+.op-field.op-on{caret-color:auto}
+.op-tog{position:absolute;z-index:2;border:0;padding:0;background:transparent;cursor:pointer;overflow:hidden}
+.op-tog .op-flip{position:absolute;inset:0;background-repeat:no-repeat;display:none}
+.op-tog.op-flipped .op-flip{display:block;transform:scaleX(-1)}
+.op-tog .op-tick{position:absolute;inset:18%;border-radius:3px;display:none}
+.op-tog.op-flipped .op-tick{display:block}
+/* live mode: the real app runs in the phone; the map's screenshots are one tap away */
+#op-live{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:#fff}
+body.op-live #op-live{display:block}
+body.op-live #op-snap{display:none}
+#op-golive{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;border:0;border-radius:999px;padding:7px 14px;background:rgba(10,10,14,.86);color:#fff;font:600 12px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#op-golive:hover{background:var(--accent)}
+body.op-has-live:not(.op-live) #op-golive{display:block}
+</style>
+</head><body class="op-snap">
+<div id="op-bg"></div>
+<div id="op-app">
+  <section id="op-stage">
+    <div id="op-phone"><div id="op-screen"><div id="op-status"></div>
+      <div id="op-snap"></div><button id="op-golive" type="button">Screenshot · back to the live app</button><div id="op-flash"></div>
+      <div id="op-loader"><div id="op-load-track"><div id="op-load-bar"></div></div><div id="op-load-status">Unpacking…</div></div>
+    </div></div>
+  </section>
+  <aside id="op-side">
+    <header id="op-top">
+      <div><div id="op-title">%%TITLE%%</div><div id="op-stats"></div></div>
+      <div id="op-actions">
+        <button class="op-pill" id="op-back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button>
+        <button class="op-pill" id="op-restart" title="Back to the first screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Restart</button>
+        <button class="op-pill" data-toggle="show-list" title="All screens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Screens</button>
+        <button class="op-pill op-close" data-toggle="show-map" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+    </header>
+    <div id="op-mapwrap">
+      <canvas id="op-graph"></canvas>
+      <div id="op-legend"><span><i class="op-dot" style="background:#7c7bff;color:#7c7bff"></i>Tab</span><span><i class="op-dot" style="background:#38bdf8;color:#38bdf8"></i>Screen</span><span><i class="op-dot" style="background:#f472b6;color:#f472b6"></i>Sign-in</span></div>
+      <div id="op-maphint">Drag to orbit · scroll to zoom · click a screen to open it</div>
+      <div id="op-panel"><div id="op-current"><div class="op-muted">Loading…</div></div></div>
+    </div>
+    <footer id="op-bottom"><span id="op-path">/</span><span id="op-brand">Made with <b>onepeek</b></span></footer>
+  </aside>
+</div>
+<div id="op-dock">
+  <button data-toggle="show-map" aria-label="Screen map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 7.5l3.5 8.5M17 7.5l-3.5 8.5M7.5 6h9"/></svg></button>
+  <button data-toggle="show-list" aria-label="All screens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+  <button aria-label="Back" onclick="document.getElementById('op-back').click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+</div>
+<div id="op-listwrap" data-toggle="show-list"><div id="op-listbox"><input id="op-search" placeholder="Search %%COUNT%% screens…" autocomplete="off"><div id="op-list"></div></div></div>
+<div id="op-tip"></div>
+<script type="application/json" id="op-manifest">%%MANIFEST%%</script>
+%%BLOBS%%
+%%LIVE%%
+<script>%%GRAPH3D%%</script>
+<script>%%SNAPJS%%</script>
+</body></html>

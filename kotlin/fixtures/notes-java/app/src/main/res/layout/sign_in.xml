@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Your notes, everywhere." android:textSize="22sp" android:textStyle="bold" />
+    <EditText android:id="@+id/email" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" android:hint="@string/email" android:inputType="textEmailAddress" />
+    <Button android:id="@+id/sign_in" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:text="@string/sign_in" android:enabled="false" />
+    <TextView android:id="@+id/privacy" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" android:text="Privacy policy" android:textColor="#3F51B5" android:clickable="true" />
+</LinearLayout>

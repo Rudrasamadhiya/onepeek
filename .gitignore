@@ -6,3 +6,23 @@ node_modules
 .env
 .env.*
 !.env.example
+
+# Kotlin / Gradle
+kotlin/.gradle
+kotlin/.kotlin
+kotlin/build
+kotlin/*/build
+kotlin/local.properties
+kotlin/fixtures/*/.gradle
+kotlin/fixtures/*/build
+kotlin/fixtures/*/app/build
+kotlin/fixtures/*/local.properties
+
+# Flutter / Dart
+flutter/.dart_tool
+flutter/pubspec.lock
+flutter/build
+flutter/fixtures/*/build
+flutter/fixtures/*/.dart_tool
+flutter/fixtures/*/android/local.properties
+flutter/fixtures/*/.flutter-plugins*
