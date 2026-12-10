@@ -47,7 +47,7 @@ jobs:
           dart run "$GITHUB_WORKSPACE/onepeek/flutter/bin/onepeek.dart" . \
             --minutes "${{ inputs.minutes }}" -o "$GITHUB_WORKSPACE/out/${{ matrix.app.name }}.html" | tee "$GITHUB_WORKSPACE/out/log.txt"
           echo "**Flutter · ${{ matrix.app.name }}**: $(grep '^Done:' "$GITHUB_WORKSPACE/out/log.txt" | sed 's/^Done: [^ ]* *//')" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: flutter-${{ matrix.app.name }}
@@ -88,7 +88,7 @@ jobs:
           ./gradlew --no-daemon onepeek | tee "$GITHUB_WORKSPACE/out/log.txt"
           find . -path '*/build/onepeek/*.html' -exec cp {} "$GITHUB_WORKSPACE/out/" \;
           echo "**Android · ${{ matrix.app.name }}**: $(grep -h 'onepeek: [0-9]* screens' "$GITHUB_WORKSPACE/out/log.txt" | head -1 | sed 's/.*onepeek: //')" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: android-${{ matrix.app.name }}
