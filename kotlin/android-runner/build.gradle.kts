@@ -23,7 +23,7 @@ dependencies {
     compileOnly(project(":core"))
     compileOnly(platform("androidx.compose:compose-bom:2024.01.00"))
     compileOnly("androidx.compose.ui:ui")
-    compileOnly("org.robolectric:robolectric:4.14.1")
+    compileOnly("org.robolectric:robolectric:4.18.1")
     compileOnly("junit:junit:4.13.2")
 }
 
