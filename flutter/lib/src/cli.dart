@@ -82,6 +82,8 @@ Future<int> run(List<String> args) async {
   final root = Directory(project ?? '.').absolute;
   final pubspec = File('${root.path}/pubspec.yaml');
   if (webDir == null && !pubspec.existsSync()) {
+    final handed = await _handoff(root, {'--out': out, '--name': name, '--accent': accent});
+    if (handed != null) return handed;
     throw OnepeekException('No pubspec.yaml in ${root.path}. Run onepeek in your Flutter project folder.');
   }
   final browser = findBrowser(chrome) ??
@@ -142,6 +144,38 @@ Future<int> run(List<String> args) async {
     await stop.cancel();
     await dev.close();
     await server.close();
+  }
+}
+
+/// A React Native or Expo app: onepeek for those is on npm. Say so, and offer to run it with the same
+/// options. Returns null when the folder isn't one, otherwise the exit code to end with.
+Future<int?> _handoff(Directory root, Map<String, String?> shared) async {
+  final pkg = File('${root.path}/package.json');
+  if (!pkg.existsSync() || !RegExp(r'"(react-native|expo)"\s*:').hasMatch(pkg.readAsStringSync())) return null;
+  stdout.writeln('\nThis is a React Native app. onepeek for Flutter builds Flutter apps; React Native and Expo have their own onepeek, on npm.');
+  final args = ['--yes', 'onepeek@latest', for (final e in shared.entries) if (e.value != null) ...[e.key, e.value!]];
+  // Without a terminal to ask (CI, scripts), go ahead: running onepeek here asked for a build.
+  if (stdin.hasTerminal && stdout.hasTerminal) {
+    stdout.write('Run onepeek for React Native? (Y/n) ');
+    String answer;
+    try {
+      answer = (stdin.readLineSync() ?? '').trim().toLowerCase();
+    } on StdinException {
+      answer = ''; // a terminal Dart can't read from (some Windows shells): go ahead, as without one
+      stdout.writeln();
+    }
+    if (answer.isNotEmpty && !answer.startsWith('y')) {
+      stdout.writeln('\nTo run it yourself:\n  npx onepeek');
+      return 1;
+    }
+  }
+  stdout.writeln('\n› npx ${args.skip(1).join(' ')}\n');
+  try {
+    final p = await Process.start('npx', args, workingDirectory: root.path, runInShell: true, mode: ProcessStartMode.inheritStdio);
+    return await p.exitCode;
+  } on ProcessException {
+    stdout.writeln("Node.js isn't on this computer's PATH. Install it (https://nodejs.org), then run: npx onepeek");
+    return 1;
   }
 }
 

@@ -73,3 +73,24 @@ test('cli: --help prints usage', () => {
   assert.match(r.stdout, /--output <kind>/);
   assert.match(r.stdout, /--no-record/);
 });
+
+test('spots Flutter and Android apps, and leaves React Native ones alone', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const { detect } = require('../src/handoff');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'onepeek-detect-'));
+  try {
+    const at = (name, files) => {
+      const d = path.join(dir, name);
+      for (const [f, s] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); }
+      return detect(d);
+    };
+    assert.equal(at('flutter', { 'pubspec.yaml': 'name: a\ndependencies:\n  flutter:\n    sdk: flutter\n' }), 'flutter');
+    assert.equal(at('dart', { 'pubspec.yaml': 'name: a\ndependencies:\n  path: any\n' }), null);
+    assert.equal(at('android', { 'app/build.gradle.kts': 'plugins { id("com.android.application") }' }), 'android');
+    assert.equal(at('expo', { 'package.json': '{"dependencies":{"expo":"^54.0.0"}}', 'pubspec.yaml': 'dependencies:\n  flutter:\n    sdk: flutter\n' }), null);
+    assert.equal(at('rn-android', { 'package.json': '{"dependencies":{"react-native":"0.76.0"}}', 'android/build.gradle': 'android {}' }), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -52,6 +52,11 @@ function parse(argv) {
   const cmd = o._[0] || 'build';
   if (o.help || cmd === 'help') return console.log(HELP);
   try {
+    // A Flutter or Android app: say so, and offer the onepeek that builds it.
+    if (['build', 'record', 'map'].includes(cmd)) {
+      const code = await require('../src/handoff').handoff(cmd, o);
+      if (code !== null) process.exit(code);
+    }
     if (cmd === 'build') {
       const { build } = require('../src/build');
       o.output = await require('../src/prompt').askOutput(o);

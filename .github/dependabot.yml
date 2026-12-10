@@ -11,6 +11,24 @@ updates:
       # Babel 8 needs Node 20.19+ and ESM; onepeek still supports Node 18.
       - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: monthly
+    groups:
+      site:
+        update-types: [minor, patch]
+  - package-ecosystem: pub
+    directory: /flutter
+    schedule:
+      interval: monthly
+  - package-ecosystem: gradle
+    directory: /kotlin
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:

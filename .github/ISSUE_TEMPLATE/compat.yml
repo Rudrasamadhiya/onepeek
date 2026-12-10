@@ -28,13 +28,13 @@ body:
     id: kind
     attributes:
       label: App type
-      options: [Expo (expo-router), Expo (React Navigation), Bare React Native, Other / not sure]
+      options: [Expo (expo-router), Expo (React Navigation), Bare React Native, Flutter, Android (Kotlin / Compose), Android (Java / XML layouts), Other / not sure]
     validations:
       required: true
   - type: input
     id: sdk
     attributes:
-      label: Expo SDK / React Native version
+      label: Expo SDK / React Native / Flutter / Android Gradle Plugin version
   - type: textarea
     id: shots
     attributes:

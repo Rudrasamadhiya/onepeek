@@ -17,8 +17,8 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Output of `npx onepeek --verbose`
-      description: Paste the whole terminal output. It's formatted as code automatically.
+      label: Terminal output
+      description: Paste the whole output. React Native: `npx onepeek --verbose`. Flutter: `onepeek`. Android: `./gradlew onepeek --info`. It's formatted as code automatically.
       render: text
     validations:
       required: true
@@ -26,21 +26,21 @@ body:
     id: version
     attributes:
       label: onepeek version
-      placeholder: "0.3.0 (npx onepeek --version)"
+      placeholder: "0.3.0 (npx onepeek --version, or onepeek --version on Flutter)"
     validations:
       required: true
   - type: dropdown
     id: kind
     attributes:
       label: App type
-      options: [Expo (expo-router), Expo (React Navigation), Bare React Native, Other / not sure]
+      options: [Expo (expo-router), Expo (React Navigation), Bare React Native, Flutter, Android (Kotlin / Compose), Android (Java / XML layouts), Other / not sure]
     validations:
       required: true
   - type: input
     id: sdk
     attributes:
-      label: Expo SDK / React Native version
-      placeholder: Expo SDK 54, or React Native 0.81
+      label: Expo SDK / React Native / Flutter / Android Gradle Plugin version
+      placeholder: Expo SDK 54, React Native 0.81, Flutter 3.38, or AGP 8.7
   - type: dropdown
     id: os
     attributes:
@@ -51,8 +51,8 @@ body:
   - type: input
     id: node
     attributes:
-      label: Node version
-      placeholder: "22.11.0 (node -v)"
+      label: Node, Dart or JDK version
+      placeholder: "Node 22.11.0 (node -v), Dart 3.10 (dart --version) or JDK 17 (java -version)"
   - type: textarea
     id: libs
     attributes:

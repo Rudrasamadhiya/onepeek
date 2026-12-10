@@ -2,13 +2,14 @@
   <a href="https://rudrasamadhiya.github.io/onepeek/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Rudrasamadhiya/onepeek/main/.github/assets/banner-dark.svg">
-      <img alt="onepeek: your whole React Native app in one HTML file" src="https://raw.githubusercontent.com/Rudrasamadhiya/onepeek/main/.github/assets/banner-light.svg" width="100%">
+      <img alt="onepeek: your whole React Native or Flutter app in one HTML file" src="https://raw.githubusercontent.com/Rudrasamadhiya/onepeek/main/.github/assets/banner-light.svg" width="100%">
     </picture>
   </a>
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/onepeek"><img alt="npm version" src="https://img.shields.io/npm/v/onepeek?style=flat-square&labelColor=0d0c0b&color=ff6b3d"></a>
+  <a href="https://pub.dev/packages/onepeek"><img alt="pub.dev version" src="https://img.shields.io/pub/v/onepeek?style=flat-square&labelColor=0d0c0b&color=47c5fb&label=pub.dev"></a>
   <a href="https://www.npmjs.com/package/onepeek"><img alt="npm downloads" src="https://img.shields.io/npm/dm/onepeek?style=flat-square&labelColor=0d0c0b&color=ffb547"></a>
   <a href="https://github.com/Rudrasamadhiya/onepeek/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Rudrasamadhiya/onepeek/ci.yml?branch=main&style=flat-square&labelColor=0d0c0b&label=CI"></a>
   <a href="https://www.npmjs.com/package/onepeek"><img alt="node" src="https://img.shields.io/node/v/onepeek?style=flat-square&labelColor=0d0c0b&color=a8a097"></a>
@@ -32,13 +33,15 @@
 
 ---
 
-**onepeek** turns any React Native or Expo app into **one HTML file**. Send it in a chat or an email; whoever opens it taps through your real screens, with your real animations and your real data, in any browser, on a phone or a laptop. No APK, no TestFlight, no Expo Go, no install, no account.
+**onepeek** turns any React Native, Expo or **Flutter** app into **one HTML file**. Send it in a chat or an email; whoever opens it taps through your real screens, with your real animations and your real data, in any browser, on a phone or a laptop. No APK, no TestFlight, no Expo Go, no install, no account.
 
 ```bash
-npx onepeek
+npm i -g onepeek     # install once (Flutter: dart pub global activate onepeek)
+onepeek              # build, in your app folder
+onepeek record       # add real data, once
 ```
 
-That's the whole setup. Run it in your app folder and you get `your-app.html`.
+Run it in your app folder and you get `your-app.html`. Trying it out? `npx onepeek` works without installing.
 
 > *"Here's the app, tap around."* Your client, your designer or your friend opens one file and sees the actual thing.
 
@@ -50,6 +53,7 @@ That's the whole setup. Run it in your app folder and you get `your-app.html`.
 
 - [Why onepeek](#why-onepeek)
 - [Quick start](#quick-start)
+- [Flutter](#flutter)
 - [What's in the file](#whats-in-the-file)
 - [Commands](#commands)
 - [Choosing the file](#choosing-the-file)
@@ -81,13 +85,27 @@ That's the whole setup. Run it in your app folder and you get `your-app.html`.
 ## Quick start
 
 ```bash
+npm i -g onepeek
 cd my-app
-npx onepeek
+onepeek
 ```
 
-1. **Pick your file.** onepeek asks whether you want the app with its 3D map, the app alone, or both as two files.
-2. **Add real data (once).** If the app has a sign-in screen and nothing is recorded yet, onepeek offers to record a demo session first. Sign in with a demo account, visit a few screens, click **Save & build**.
-3. **Send the file.** It opens in Chrome, Safari or Firefox, on a phone or a laptop.
+1. **Install** once with `npm i -g onepeek` (Node 18+), or put `npx` in front of every command instead.
+2. **Build.** Run `onepeek` in the app folder. It asks whether you want the app with its 3D map, the app alone, or both as two files.
+3. **Record real data (once).** If the app has a sign-in screen and nothing is recorded yet, onepeek offers to record a demo session first. Sign in with a demo account, visit a few screens, click **Save & build**. Later, `onepeek record` records again.
+4. **Send the file.** It opens in Chrome, Safari or Firefox, on a phone or a laptop.
+
+## Flutter
+
+```bash
+dart pub global activate onepeek     # install once
+onepeek                              # build, in your Flutter project
+onepeek --input email=demo@test.dev --input password=demo1234   # if the app signs in
+```
+
+onepeek for Flutter builds the app for the web, walks every screen in a hidden Chrome or Edge, and writes one file where your real app runs next to a 3D map that follows it. No phone or emulator. More in [flutter/README.md](flutter/README.md).
+
+**Ran the wrong one?** The npm onepeek, run in a Flutter app, says so and offers to run the Flutter version with the same options (`y` / `n`). The Flutter one does the same in a React Native app. Android (Kotlin and Java) is coming soon as a Gradle plugin; see [PLATFORMS.md](PLATFORMS.md).
 
 ## What's in the file
 
@@ -238,13 +256,14 @@ No. It's your app's JavaScript built for the browser, so it's fast and light, bu
 ## Requirements and limits
 
 - Any **Expo** app (any SDK) or **bare React Native** app (Metro), written in JavaScript or TypeScript. Routing: expo-router or React Navigation.
+- **Flutter:** any app that builds for the web, with Flutter and Chrome or Edge on the computer.
 - Node 18+. The file opens in Chrome 80+, Safari 16.4+, Firefox 113+.
 - Modules with no browser version (Bluetooth, widgets, in-app purchases…) become no-ops. Their screens still render.
 - Remote images that weren't loaded while recording need a network connection.
 
 ## Contributing
 
-Bug reports, app compatibility reports and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); questions and ideas go to [Discussions](https://github.com/Rudrasamadhiya/onepeek/discussions). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in [SECURITY.md](SECURITY.md).
+Bug reports, app compatibility reports and pull requests are welcome, for any of the three parts: React Native (`/`), Flutter (`flutter/`) and Android (`kotlin/`). Start with [CONTRIBUTING.md](CONTRIBUTING.md), which has the setup for each; questions and ideas go to [Discussions](https://github.com/Rudrasamadhiya/onepeek/discussions). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 If onepeek saved you an APK build, a ⭐ helps other people find it.
 
