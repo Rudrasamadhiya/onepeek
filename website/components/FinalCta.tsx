@@ -17,9 +17,10 @@ export default function FinalCta() {
       <div className="final-glow" aria-hidden="true" />
       <div className="wrap final-inner">
         <Title className="center">Send the app, *not a screenshot.*</Title>
-        <p className="final-sub">Open a terminal in your app folder and run:</p>
+        <p className="final-sub">Install it once, then run <code>onepeek</code> in your app folder.</p>
         <div className="final-actions">
-          <CopyCmd cmd="npx onepeek" />
+          <CopyCmd cmd="npm i -g onepeek" />
+          <CopyCmd cmd="dart pub global activate onepeek" />
           <a className="btn btn-ghost" href={`${process.env.NEXT_PUBLIC_BASE ?? ""}/docs/`}>Read the docs</a>
         </div>
       </div>

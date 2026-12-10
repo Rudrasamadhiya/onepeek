@@ -34,7 +34,7 @@ export function Title({ children, className = "" }: { children: string; classNam
 }
 
 export function Marquee() {
-  const items = ["Expo SDK 50 → 58", "Bare React Native", "expo-router", "React Navigation", "TypeScript", "JSX", "Reanimated", "Skia", "Supabase", "Firebase", "GraphQL", "REST", "AsyncStorage"];
+  const items = ["Expo SDK 50 → 58", "Bare React Native", "Flutter", "expo-router", "React Navigation", "TypeScript", "JSX", "Reanimated", "Skia", "Supabase", "Firebase", "GraphQL", "REST", "AsyncStorage"];
   const row = (hidden: boolean) => items.map((t) => <span key={t + hidden} aria-hidden={hidden || undefined}>{t}<i>●</i></span>);
   return (
     <div className="ticker" aria-label="Works with">
@@ -207,8 +207,8 @@ export function DataSources() {
 }
 
 const COMPAT = [
-  ["Expo", "SDK 50 → 58 via expo export; older SDKs via Metro"],
-  ["Bare React Native", "Any recent version, via Metro"],
+  ["React Native · Expo", "Expo SDK 50 → 58 via expo export; bare React Native and older Expo via Metro"],
+  ["Flutter", "Any app that builds for the web; the real app runs in the file"],
   ["Routing", "expo-router, React Navigation stack / tabs / drawer"],
   ["Languages", "JavaScript, TypeScript, JSX, TSX, path aliases"],
   ["Motion", "Reanimated, Skia and the Animated API"],
@@ -226,7 +226,7 @@ export function Compat() {
             <Reveal key={h} delay={(i % 3) * 0.06}><div className="ccard"><h3>{h}</h3><p>{d}</p></div></Reveal>
           ))}
         </div>
-        <p className="lead faint">Needs Node 18+ and the app&apos;s dependencies installed. onepeek is an early preview (0.x): if it trips on your app, <a href="https://github.com/Rudrasamadhiya/onepeek/issues">open an issue</a> with the terminal output.</p>
+        <p className="lead faint">React Native needs Node 18+ and the app&apos;s dependencies installed; Flutter needs Flutter and Chrome or Edge. onepeek is an early preview (0.x): if it trips on your app, <a href="https://github.com/Rudrasamadhiya/onepeek/issues">open an issue</a> with the terminal output.</p>
       </div>
     </section>
   );

@@ -12,18 +12,18 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://rudrasamadhiya.github.io/onepeek/"),
-  title: { default: "onepeek: your whole React Native app in one HTML file", template: "%s · onepeek" },
+  title: { default: "onepeek: your whole React Native or Flutter app in one HTML file", template: "%s · onepeek" },
   description:
-    "One command turns any React Native or Expo app into a single offline HTML file: the real screens and animations, sign-in skipped, real data replayed, and a 3D map of every screen. Share an app without an APK, TestFlight or Expo Go.",
+    "One command turns any React Native, Expo or Flutter app into a single offline HTML file: the real screens and animations, sign-in skipped, real data replayed, and a 3D map of every screen. Share an app without an APK, TestFlight or Expo Go.",
   applicationName: "onepeek",
-  keywords: ["React Native", "Expo", "share React Native app", "React Native web preview", "Expo app preview", "APK alternative", "TestFlight alternative", "Expo Go alternative", "app demo", "app prototype", "react-native-web", "expo-router", "React Navigation", "single HTML file", "offline app preview", "npx onepeek"],
+  keywords: ["React Native", "Expo", "share React Native app", "React Native web preview", "Expo app preview", "APK alternative", "TestFlight alternative", "Expo Go alternative", "app demo", "app prototype", "react-native-web", "expo-router", "React Navigation", "single HTML file", "offline app preview", "npx onepeek", "Flutter", "Flutter web preview", "share Flutter app"],
   authors: [{ name: "Rudrasamadhiya", url: "https://github.com/Rudrasamadhiya" }],
   creator: "Rudrasamadhiya",
   alternates: { canonical: "./" },
   robots: { index: true, follow: true },
   openGraph: {
-    title: "onepeek: your whole React Native app in one HTML file",
-    description: "Run npx onepeek in any React Native or Expo app. Send the one file; they tap through the real app in any browser.",
+    title: "onepeek: your whole React Native or Flutter app in one HTML file",
+    description: "Run onepeek in any React Native, Expo or Flutter app. Send the one file; they tap through the real app in any browser.",
     type: "website",
     siteName: "onepeek",
     url: "./",
@@ -31,8 +31,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "onepeek: your whole React Native app in one HTML file",
-    description: "npx onepeek turns any React Native or Expo app into one file anyone can tap through. No APK, no TestFlight.",
+    title: "onepeek: your whole React Native or Flutter app in one HTML file",
+    description: "onepeek turns any React Native, Expo or Flutter app into one file anyone can tap through. No APK, no TestFlight.",
     images: ["og.png"],
   },
   ...(process.env.NEXT_PUBLIC_GSC ? { verification: { google: process.env.NEXT_PUBLIC_GSC } } : {}),

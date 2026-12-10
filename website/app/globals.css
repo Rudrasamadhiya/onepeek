@@ -92,6 +92,13 @@ section { padding: clamp(80px, 12vw, 150px) 0; position: relative; }
 .install-tabs button.on { color: var(--text); }
 .tab-ind { position: absolute; inset: 0; background: var(--surface-2); border-radius: 8px; z-index: -1; }
 .install-tabs button { z-index: 0; }
+.install-soon { align-self: center; padding: 7px 12px; font-size: 13.5px; color: var(--muted); opacity: 0.6; }
+.install-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.install-step { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px 2px; }
+.install-step b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: 11px; margin-right: 4px; }
+.install-step em { font-style: normal; opacity: 0.75; }
+.install-steps .cmd { font-size: 14.5px; padding: 6px 6px 6px 16px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .cmd { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px; padding: 8px 8px 8px 18px; font-size: 15.5px; }
 .cmd-p { color: var(--accent); font-family: var(--mono); }
 .cmd code { flex: 1; white-space: nowrap; overflow: auto; }

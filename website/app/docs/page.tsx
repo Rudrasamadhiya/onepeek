@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Docs", description: "How to use onep
 const TOC: [string, string][] = [
   ["install", "Install"],
   ["quick-start", "Quick start"],
+  ["flutter", "Flutter"],
   ["commands", "Commands"],
   ["output", "Choosing the file"],
   ["options", "Options"],
@@ -69,23 +70,37 @@ export default function Docs() {
       <article className="docs-body">
         <p className="eyebrow">Documentation · v{VERSION}</p>
         <h1 className="docs-title">Use onepeek</h1>
-        <p className="lead">One command turns a React Native or Expo app into one HTML file. This page covers everything it does and every option.</p>
+        <p className="lead">One command turns a React Native, Expo or Flutter app into one HTML file. Install it once, then build in your app folder. This page covers everything it does and every option.</p>
 
         <H id="install">Install</H>
-        <p>Nothing to install: run it with <code>npx</code> inside your app folder. Or install it once globally.</p>
-        <CodeBlock code={"$ npx onepeek\n\n# or\n$ npm i -g onepeek\n$ onepeek"} />
-        <p>Needs Node 18 or newer, and your app&apos;s own dependencies installed (<code>npm install</code> has been run).</p>
+        <p>Install it once for your platform. After that, <code>onepeek</code> works in any app folder.</p>
+        <CodeBlock label="React Native · Expo" code={"$ npm i -g onepeek"} />
+        <p>Needs Node 18 or newer, and your app&apos;s own dependencies installed (<code>npm install</code> has been run). To try it without installing, put <code>npx</code> in front of any command: <code>npx onepeek</code>.</p>
+        <CodeBlock label="Flutter" code={"$ dart pub global activate onepeek"} />
+        <p>Needs Flutter and Chrome or Edge. If <code>onepeek</code> isn&apos;t found afterwards, add Dart&apos;s global bin folder to your PATH; the install prints where it is. More in the <a href="#flutter">Flutter</a> section.</p>
+        <p>Android (Kotlin and Java) is coming soon as a Gradle plugin.</p>
 
         <H id="quick-start">Quick start</H>
         <ol className="docs-steps">
+          <li><b>Install:</b> <code>npm i -g onepeek</code> (for Flutter, see <a href="#flutter">Flutter</a>).</li>
           <li><b>Open a terminal in the app folder</b> (where its <code>package.json</code> is).</li>
-          <li><b>Build:</b> <code>npx onepeek</code>. You get <code>&lt;app-name&gt;.html</code> next to the project.</li>
-          <li><b>Real data:</b> if the app signs in, onepeek offers to record first. Say yes, sign in with a demo account, visit a few screens, click Save &amp; build.</li>
+          <li><b>Build:</b> <code>onepeek</code>. You get <code>&lt;app-name&gt;.html</code> next to the project.</li>
+          <li><b>Record real data:</b> if the app signs in, onepeek offers to record first. Say yes, sign in with a demo account, visit a few screens, click Save &amp; build. To record again later: <code>onepeek record</code>.</li>
           <li><b>Send the file.</b> It opens in any browser, offline.</li>
         </ol>
 
+        <H id="flutter">Flutter</H>
+        <ol className="docs-steps">
+          <li><b>Install:</b> <code>dart pub global activate onepeek</code></li>
+          <li><b>Build:</b> run <code>onepeek</code> in your Flutter project. It builds the app for the web, opens it in a hidden Chrome or Edge, taps through every screen and writes <code>build/onepeek/&lt;app&gt;.html</code>. No phone or emulator.</li>
+          <li><b>Sign in:</b> there&apos;s no record step. If the app signs in, give it a demo account to type: <code>onepeek --input email=demo@test.dev --input password=demo1234</code></li>
+        </ol>
+        <p>The file runs your real app (every widget, scroll and animation) next to a 3D map that follows it as you tap. If the project has no web support yet, add it once with <code>flutter create --platforms web .</code></p>
+        <CodeBlock code={"$ dart pub global activate onepeek        # install once\n$ onepeek                                 # build\n$ onepeek --input email=demo@test.dev     # what to type into sign-in fields\n$ onepeek --max-screens 30 --minutes 5    # a quicker first pass\n$ onepeek --web-dir build/web             # skip the build, use this one\n$ onepeek --screenshots-only              # a small file of screenshots, no running app\n$ onepeek --show                          # watch the browser while it works"} />
+
         <H id="commands">Commands</H>
-        <CodeBlock code={"$ npx onepeek                 # build <app-name>.html from the app in this folder\n$ npx onepeek record          # sign in once with a demo account; real data goes into the file\n$ npx onepeek map             # print every screen and the buttons that link them\n$ npx onepeek map --json m.json  # the same map as JSON\n$ npx onepeek serve app.html  # open a built file on http://localhost"} />
+        <p>React Native and Expo:</p>
+        <CodeBlock code={"$ npm i -g onepeek            # install once\n$ onepeek                     # build <app-name>.html from the app in this folder\n$ onepeek record              # sign in once with a demo account; real data goes into the file\n$ onepeek map                 # print every screen and the buttons that link them\n$ onepeek map --json m.json   # the same map as JSON\n$ onepeek serve app.html      # open a built file on http://localhost"} />
 
         <H id="output">Choosing the file</H>
         <p>When you build, onepeek asks what to make. Move with the arrow keys and press Enter:</p>
@@ -150,6 +165,7 @@ export default function Docs() {
         <H id="requirements">Requirements</H>
         <ul className="docs-list">
           <li>Any Expo app or bare React Native app, in JavaScript or TypeScript. Routing with expo-router or React Navigation.</li>
+          <li>Flutter: any app that builds for the web (<code>flutter build web</code>), with Chrome or Edge on the computer.</li>
           <li>Node 18+. The file opens in Chrome 80+, Safari 16.4+ and Firefox 113+.</li>
           <li>Modules with no browser version (Bluetooth, widgets, in-app purchases…) become no-ops; their screens still render.</li>
           <li>Remote images that weren&apos;t loaded while recording need a connection.</li>
