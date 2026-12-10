@@ -31,7 +31,7 @@ jobs:
           - { name: compass-app, repo: flutter/samples, dir: compass_app/app }
           - { name: flutter-deer, repo: simplezhli/flutter_deer, dir: . }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { path: onepeek }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
@@ -70,7 +70,7 @@ jobs:
           - { name: jetchat, repo: android/compose-samples, dir: Jetchat }
           - { name: nowinandroid, repo: android/nowinandroid, dir: . }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { path: onepeek }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
