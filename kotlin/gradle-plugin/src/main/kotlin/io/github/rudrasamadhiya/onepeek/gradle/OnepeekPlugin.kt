@@ -56,7 +56,13 @@ class OnepeekPlugin : Plugin<Project> {
         fun umbrella(name: String, prefix: String, what: String) = project.tasks.register(name) { t ->
             t.group = "onepeek"
             t.description = what
-            t.dependsOn(project.provider { if (found) listOf(prefix + ext.variant.get().replaceFirstChar { it.uppercase() }) else emptyList() })
+            t.dependsOn(project.provider {
+                if (!found) return@provider emptyList<String>()
+                val want = prefix + ext.variant.get().replaceFirstChar { it.uppercase() }
+                // An app with product flavors has no plain "debug": take the first flavor's (fossDebug, freeDebug…).
+                val names = project.tasks.names
+                listOf(if (want in names) want else names.filter { it.startsWith(prefix) && it.endsWith(want.removePrefix(prefix)) && it.length > want.length && it[prefix.length].isUpperCase() && (prefix == "onepeekRecord" || !it.startsWith("onepeekRecord")) }.minOrNull() ?: want)
+            })
             t.doFirst { if (!found) throw GradleException("onepeek works in an Android app module (com.android.application). Apply it in app/build.gradle.kts.") }
         }
         umbrella("onepeek", "onepeek", "Runs the app on this computer (no phone needed), visits every screen and writes one HTML file anyone can tap through.")
