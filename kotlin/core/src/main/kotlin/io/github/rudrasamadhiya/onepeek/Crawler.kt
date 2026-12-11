@@ -284,6 +284,8 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         var typed = false
         for (f in root.all().filter { it.editable && it.enabled && it.pkg == o.pkg && it.bounds.area > 0 && it.text.isBlank() }) {
             val key = listOf(f.hint, f.desc, f.resTail, f.label()).joinToString(" ").lowercase()
+            // A search box isn't part of a form: typing into one opens search over the whole screen.
+            if (key.contains("search")) continue
             val value = if (f.password) o.inputs["password"] else o.inputs.entries.firstOrNull { key.contains(it.key.lowercase()) }?.value ?: Options.ANY_FIELD
             if (value == null) continue
             d.tap(f.bounds.cx, f.bounds.cy); d.pause(250)
