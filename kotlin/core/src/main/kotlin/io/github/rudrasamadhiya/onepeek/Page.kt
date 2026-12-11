@@ -5,7 +5,37 @@ package io.github.rudrasamadhiya.onepeek
  * screenshot), the whole scrolling content between them ([content], [contentH] pixels tall), and every
  * element as a [Part]. All in screen pixels; parts that scroll are in content pixels.
  */
-class Page(val top: Int, val bottom: Int, val contentH: Int, val content: ByteArray?, val parts: List<Part>)
+class Page(
+    val top: Int, val bottom: Int, val contentH: Int, val content: ByteArray?, val parts: List<Part>,
+    /** The screen drawn as real elements (boxes, text, images), in paint order. Empty when it couldn't be rebuilt. */
+    val layers: List<Layer> = emptyList(),
+    /** Where the scrolling area sits among the fixed layers (those after it are drawn over it), or -1. */
+    val scrollAt: Int = -1,
+)
+
+/**
+ * One painted element of a rebuilt screen. [kind] is "box" (a filled, rounded or outlined rectangle),
+ * "text" (one line of text, laid out as the app laid it out) or "img" (a picture: an icon, a photo, a
+ * drawing). Colours are ARGB; sizes are screen pixels.
+ */
+class Layer(
+    val kind: String,
+    val bounds: Rect,
+    val scrolls: Boolean,
+    val bg: Int = 0,
+    val radius: Float = 0f,
+    val border: Int = 0,
+    val borderW: Float = 0f,
+    val shadow: Float = 0f,
+    val text: String = "",
+    val size: Float = 0f,
+    val color: Int = 0,
+    val weight: Int = 400,
+    val italic: Boolean = false,
+    val mono: Boolean = false,
+    val spacing: Float = 0f,
+    val img: ByteArray? = null,
+)
 
 /** One element of a rebuilt screen: "text", "button", "field" or "toggle". */
 class Part(

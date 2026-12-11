@@ -25,7 +25,12 @@ if "mavenLocal()" not in text:
     settings.write_text(text, encoding="utf-8")
 
 # 2. Apply it in every app module.
-APP = re.compile(r"""com\.android\.application|android\.application\b|libs\.plugins\.[\w.]*application""")
+APP_IDS = [r"com\.android\.application", r"android\.application\b", r"libs\.plugins\.[\w.]*application"]
+# Version catalogs can give the Android plugin any alias (`android = { id = "com.android.application" }`).
+for toml in root.glob("gradle/*.versions.toml"):
+    for alias in re.findall(r"""^\s*([\w.-]+)\s*=\s*\{[^}\n]*id\s*=\s*["']com\.android\.application["']""", toml.read_text(encoding="utf-8"), re.M):
+        APP_IDS.append(r"libs\.plugins\." + re.escape(alias.replace("-", ".").replace("_", ".")) + r"\b(?!\.)")
+APP = re.compile("|".join(APP_IDS))
 added = []
 for build in list(root.rglob("build.gradle.kts")) + list(root.rglob("build.gradle")):
     if any(p in ("build", ".gradle", "buildSrc", "build-logic") for p in build.relative_to(root).parts):

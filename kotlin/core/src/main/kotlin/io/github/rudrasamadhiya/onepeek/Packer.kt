@@ -20,6 +20,7 @@ object Packer {
         val list = ArrayList<Any?>()
         var connections = 0
         var deviceH = 844.0
+        val images = HashMap<String, Pair<String, String>>()
         for (s in screens) {
             val (bytes, type) = compress(s.png, imageWidth)
             blobs.append("<script type=\"application/x-onepeek-img\" id=\"op-i-").append(s.id).append("\">")
@@ -43,6 +44,8 @@ object Packer {
                 entry["page"] = linkedMapOf(
                     "px" to s.width, "top" to pg.top, "bottom" to pg.bottom, "h" to pg.contentH,
                     "ctype" to content?.second,
+                    "at" to if (pg.layers.isNotEmpty()) pg.scrollAt else null,
+                    "layers" to pg.layers.takeIf { it.isNotEmpty() }?.map { l -> layer(l, images, blobs) },
                     "parts" to pg.parts.map { p ->
                         linkedMapOf<String, Any?>(
                             "k" to p.kind, "x" to p.bounds.l, "y" to p.bounds.t, "w" to p.bounds.w, "h" to p.bounds.h,
@@ -75,6 +78,55 @@ object Packer {
         out.writeText(html)
         return Summary(out, out.length(), screens.size, connections)
     }
+
+    /** One painted element for the viewer; its picture, if any, stored once however often it appears. */
+    private fun layer(l: Layer, images: HashMap<String, Pair<String, String>>, blobs: StringBuilder): Map<String, Any?> {
+        val m = linkedMapOf<String, Any?>("k" to l.kind, "x" to l.bounds.l, "y" to l.bounds.t, "w" to l.bounds.w, "h" to l.bounds.h,
+            "s" to if (l.scrolls) 1 else null)
+        when (l.kind) {
+            "box" -> {
+                if (l.bg != 0) m["bg"] = css(l.bg)
+                if (l.radius > 0.5f) m["r"] = round1(l.radius)
+                if (l.borderW > 0f && l.border != 0) { m["bc"] = css(l.border); m["bw"] = round1(l.borderW) }
+            }
+            "text" -> {
+                m["t"] = l.text; m["fs"] = round1(l.size); m["c"] = css(l.color)
+                if (l.weight != 400) m["fw"] = l.weight
+                if (l.italic) m["it"] = 1
+                if (l.mono) m["mono"] = 1
+                if (Math.abs(l.spacing) > 0.001f) m["ls"] = Math.round(l.spacing * 1000) / 1000.0
+            }
+            "img" -> l.img?.let { bytes ->
+                val key = java.security.MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+                val (id, type) = images.getOrPut(key) {
+                    val (data, t) = if (opaque(bytes)) compress(bytes, Int.MAX_VALUE) else bytes to "image/png"
+                    val id = "op-l-" + images.size
+                    blobs.append("<script type=\"application/x-onepeek-img\" id=\"").append(id).append("\">")
+                        .append(Base64.getEncoder().encodeToString(data)).append("</script>\n")
+                    id to t
+                }
+                m["img"] = id; m["type"] = type
+            }
+        }
+        if (l.shadow > 0.5f) m["sh"] = round1(l.shadow)
+        return m
+    }
+
+    /** No see-through pixels, so it can go in as a (much smaller) JPEG. Small pictures stay PNG. */
+    private fun opaque(png: ByteArray): Boolean {
+        val img = runCatching { ImageIO.read(ByteArrayInputStream(png)) }.getOrNull() ?: return false
+        if (img.width * img.height < 120 * 120) return false
+        if (!img.colorModel.hasAlpha()) return true
+        for (y in 0 until img.height step 3) for (x in 0 until img.width step 3) if (img.getRGB(x, y) ushr 24 != 255) return false
+        return true
+    }
+
+    private fun css(argb: Int): String {
+        val a = argb ushr 24
+        return if (a == 255) "#%06x".format(argb and 0xffffff)
+        else "rgba(%d,%d,%d,%s)".format(argb shr 16 and 255, argb shr 8 and 255, argb and 255, Math.round(a / 255.0 * 1000) / 1000.0)
+    }
+    private fun round1(v: Float) = Math.round(v * 10) / 10.0
 
     /** Screenshots go in as JPEG at phone resolution: a few dozen KB each instead of a MB of PNG. */
     fun compress(png: ByteArray, maxWidth: Int): Pair<ByteArray, String> {

@@ -29,7 +29,8 @@ import java.time.Duration
  * The app running inside Robolectric on this computer: no phone, no emulator.
  * It speaks the same language as a phone (uiautomator XML, PNGs, taps), so the crawler doesn't know the difference.
  */
-private val WORKER = Regex("""DefaultDispatcher-worker|arch_disk_io|AsyncTask|ModernAsyncTask|pool-\d+-thread|OkHttp|Rx\w*Scheduler|RxComputation|WM\.task|androidx\.work|Room|Coil|Glide|kotlinx\.coroutines""")
+private const val PUMP_BUDGET_NS = 300_000_000L
+private val WORKER =Regex("""DefaultDispatcher-worker|arch_disk_io|AsyncTask|ModernAsyncTask|pool-\d+-thread|OkHttp|Rx\w*Scheduler|RxComputation|WM\.task|androidx\.work|Room|Coil|Glide|kotlinx\.coroutines""")
 
 class RoboDevice : Device {
     private val app get() = RuntimeEnvironment.getApplication()
@@ -45,28 +46,45 @@ class RoboDevice : Device {
      * give it real time too, in slices, so its results reach the screen before onepeek reads it.
      */
     private fun idle(ms: Long = 0) {
-        val looper = shadowOf(Looper.getMainLooper())
         var left = ms.coerceAtLeast(16)
         while (left > 0) {
             val step = minOf(left, 50L)
-            looper.idleFor(Duration.ofMillis(step))
+            pump(step)
             Thread.sleep(15)
             left -= step
         }
-        looper.idle()
+        pump(0)
         // Then wait (up to 3 s of real time) while the app's background workers are busy, running the
         // main thread as their results arrive, so a screen isn't read while its content is still loading.
         for (i in 0 until 60) {
             if (!backgroundBusy()) break
             Thread.sleep(50)
-            looper.idleFor(Duration.ofMillis(50))
+            pump(50)
         }
-        looper.idle()
+        pump(0)
         followStarts()
         while (stack.isNotEmpty() && stack[stack.size - 1].get().isFinishing) {
             val c = stack.removeAt(stack.size - 1)
             runCatching { c.pause().stop().destroy() }
         }
+    }
+
+    /**
+     * Run the main thread's queued work up to [ms] of app time from now, one message at a time, then move
+     * the clock there. Unlike Robolectric's idle(), it gives up after a moment of real time: some screens
+     * keep posting new work for the same instant forever (a coroutine that never waits), and reading the
+     * screen must not wait for that to stop.
+     */
+    private fun pump(ms: Long) {
+        val looper = shadowOf(Looper.getMainLooper())
+        val target = SystemClock.uptimeMillis() + ms
+        val deadline = System.nanoTime() + PUMP_BUDGET_NS
+        while (System.nanoTime() < deadline) {
+            val next = looper.nextScheduledTaskTime.toMillis() // 0 when nothing is queued
+            if ((next <= 0 && looper.isIdle) || next > target) break
+            looper.runOneTask()
+        }
+        if (SystemClock.uptimeMillis() < target) org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(target - SystemClock.uptimeMillis()))
     }
 
     /** Is any of the usual background worker threads running right now (not parked waiting for work)? */
@@ -176,9 +194,16 @@ class RoboDevice : Device {
         val w = decor.width; val h = decor.height
         if (w <= 0 || h <= 0) return null
         val normal = UiDump.parse(dump()) ?: return null
-        val sc = scrollers(decor, overflowing = true)
-            .filter { it.w > w * 0.5 && it.h > h * 0.25 }.maxByOrNull { it.area }
-            ?: return Page(h, h, 0, null, Parts.of(normal, null, h, h, 0))
+        val shown = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { decor.draw(Canvas(it)) }
+        val main = scrollAreas(decor).filter { it.first.w > w * 0.5 && it.first.h > h * 0.25 }.maxByOrNull { it.first.area }
+        if (main == null) {
+            val s = Scene(shown, false, 0, h, null, w)
+            val layers = runCatching { views.walk(decor, s, false); s.out }.getOrDefault(emptyList())
+            return Page(h, h, 0, null, Parts.of(normal, null, h, h, 0), layers, -1)
+        }
+        val sc = main.first
+        val fixed = Scene(shown, false, 0, h, main.second, w)
+        val fixedOk = runCatching { views.walk(decor, fixed, false) }.isSuccess
         val footer = h - sc.b
         val tallH = (h * 8).coerceAtMost(16000)
         val spec = { size: Int -> View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY) }
@@ -197,14 +222,41 @@ class RoboDevice : Device {
             val contentH = (end - sc.t + (h * 0.03).toInt()).coerceIn(sc.h, tallH - sc.t - footer)
             val bmp = Bitmap.createBitmap(w, tallH, Bitmap.Config.ARGB_8888)
             decor.draw(Canvas(bmp))
+            val parts = Parts.of(normal, tall, sc.t, sc.b, contentH)
+            val inner = Scene(bmp, true, sc.t, contentH, main.second, w)
+            if (fixedOk && runCatching { views.walk(decor, inner, false) }.isSuccess && fixed.scrollAt >= 0) {
+                return Page(sc.t, sc.b, contentH, null, parts, fixed.out + inner.out, fixed.scrollAt)
+            }
             val crop = Bitmap.createBitmap(bmp, 0, sc.t, w, contentH)
             val png = ByteArrayOutputStream().also { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-            return Page(sc.t, sc.b, contentH, png, Parts.of(normal, tall, sc.t, sc.b, contentH))
+            return Page(sc.t, sc.b, contentH, png, parts)
         } finally {
             decor.measure(spec(w), spec(h))
             decor.layout(0, 0, w, h)
-            shadowOf(Looper.getMainLooper()).idle()
+            pump(0)
         }
+    }
+
+    private val views = ViewLayers(compose)
+
+    /** The areas that scroll vertically and overflow, with the view or Compose node that scrolls. */
+    private fun scrollAreas(decor: View): List<Pair<Rect, Any>> {
+        val out = ArrayList<Pair<Rect, Any>>()
+        compose?.let { c ->
+            fun roots(v: View) { if (!v.isShown) return; if (c.isComposeRoot(v)) out += c.scrollNodes(v, true) else if (v is ViewGroup) for (i in 0 until v.childCount) roots(v.getChildAt(i)) }
+            roots(decor)
+        }
+        fun walk(v: View) {
+            if (!v.isShown) return
+            if (compose?.isComposeRoot(v) == true) return
+            if (v.canScrollVertically(1) || v.canScrollVertically(-1)) {
+                val loc = IntArray(2).also { v.getLocationInWindow(it) }
+                out += Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height) to v
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(decor)
+        return out
     }
 
     /** Something that switches on and off: switches, checkboxes, radio buttons, and buttons made checkable.
@@ -213,24 +265,6 @@ class RoboDevice : Device {
         is android.widget.CompoundButton, is android.widget.CheckedTextView -> true
         is Checkable -> runCatching { v.javaClass.getMethod("isCheckable").invoke(v) == true }.getOrDefault(false)
         else -> false
-    }
-
-    /** The areas that scroll vertically: Compose scrollables and scrolling Views. */
-    private fun scrollers(decor: View, overflowing: Boolean): List<Rect> {
-        val out = ArrayList<Rect>()
-        compose?.let { out += it.verticalScrollers(decor, overflowing) }
-        fun walk(v: View) {
-            if (!v.isShown) return
-            // A Compose host says it can scroll when something inside it can; those are found above.
-            if (compose?.isComposeRoot(v) == true) return
-            if (v.canScrollVertically(1) || v.canScrollVertically(-1)) {
-                val loc = IntArray(2).also { v.getLocationInWindow(it) }
-                out += Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height)
-            }
-            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
-        }
-        walk(decor)
-        return out
     }
 
     // ── the screen as uiautomator XML ──

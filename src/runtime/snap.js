@@ -63,12 +63,16 @@
   function buildPage(s, dir) {
     var pg = s.page, W = host.clientWidth || DEVICE.w, k = W / pg.px, H = host.clientHeight || DEVICE.h;
     var shot = src(s), content = pg.ctype ? blobSrc('op-c-' + s.id, pg.ctype) : '';
+    var real = !!(pg.layers && pg.layers.length);
     var root = document.createElement('div');
-    root.className = 'op-pg' + (dir ? (dir === 'back' ? ' op-back' : ' op-in') : '');
-    root.style.backgroundImage = 'url("' + shot + '")';
+    root.className = 'op-pg' + (real ? ' op-real' : '') + (dir ? (dir === 'back' ? ' op-back' : ' op-in') : '');
+    if (!real) root.style.backgroundImage = 'url("' + shot + '")';
     host.appendChild(root);
     var layer = root, scroller = null, inner = null;
-    if (content && pg.bottom > pg.top) {
+    // A rebuilt screen: the fixed elements under the scrolling area first, then the area, then the rest.
+    var drawn = real ? pg.layers.map(function (l) { return { l: l, el: paintLayer(l, k) }; }) : [];
+    if (real) drawn.forEach(function (d, i) { if (!d.l.s && (pg.at < 0 || i < pg.at)) root.appendChild(d.el); });
+    if ((content || (real && pg.at >= 0)) && pg.bottom > pg.top) {
       scroller = document.createElement('div');
       scroller.className = 'op-pg-scroll';
       scroller.style.top = pg.top * k + 'px';
@@ -76,12 +80,27 @@
       inner = document.createElement('div');
       inner.className = 'op-pg-content';
       inner.style.height = pg.h * k + 'px';
-      var img = new Image(); img.src = content; img.alt = ''; img.draggable = false;
-      inner.appendChild(img);
+      if (content) { var img = new Image(); img.src = content; img.alt = ''; img.draggable = false; inner.appendChild(img); }
+      drawn.forEach(function (d) { if (d.l.s) inner.appendChild(d.el); });
       scroller.appendChild(inner);
       root.appendChild(scroller);
       var bar = document.createElement('div'); bar.className = 'op-pg-bar'; root.appendChild(bar);
       dragScroll(scroller, bar, pg.top * k);
+    }
+    if (real) drawn.forEach(function (d, i) { if (!d.l.s && pg.at >= 0 && i >= pg.at) root.appendChild(d.el); });
+    if (real) requestAnimationFrame(function () { fitText(drawn, k); });
+    // The painted text inside a field, hidden while the field is typed in.
+    function textIn(p) {
+      return drawn.filter(function (d) {
+        var l = d.l; if (l.k !== 'text' || !!l.s !== !!p.s) return false;
+        var cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+        return cx >= p.x && cx <= p.x + p.w && cy >= p.y && cy <= p.y + p.h;
+      });
+    }
+    function imgIn(p) {
+      return drawn.filter(function (d) {
+        var l = d.l; return l.k === 'img' && !!l.s === !!p.s && l.x >= p.x - 2 && l.y >= p.y - 2 && l.x + l.w <= p.x + p.w + 2 && l.y + l.h <= p.y + p.h + 2;
+      })[0];
     }
     var place = function (el, p) {
       el.style.left = p.x * k + 'px'; el.style.top = p.y * k + 'px';
@@ -105,12 +124,43 @@
       return best && best.sp;
     }
     (pg.parts || []).forEach(function (p) {
-      if (p.k === 'text') {
+      if (p.k === 'text' && real) {
+        // The words are already on the screen; this makes them selectable.
+        var sel = document.createElement('span');
+        sel.className = 'op-txt'; sel.textContent = p.t; sel.style.lineHeight = p.h * k + 'px';
+        sel.style.fontSize = Math.max(8, Math.min(p.h * k * 0.72, 28)) + 'px';
+        place(sel, p);
+      } else if (p.k === 'text') {
         var t = document.createElement('span');
         t.className = 'op-txt'; t.textContent = p.t;
         t.style.fontSize = Math.max(8, Math.min(p.h * k * 0.72, 28)) + 'px';
         t.style.lineHeight = p.h * k + 'px';
         place(t, p);
+      } else if (p.k === 'field' && real) {
+        // The field as drawn stays (its box, outline and label are layers); typing happens right where
+        // the app's own text sits, in its font, size and colour.
+        var ts = textIn(p), first = ts.filter(function (d) { return d.l.t !== p.hint || ts.length === 1; })[0] || ts[0];
+        var lineH = first ? first.l.h : Math.min(p.h, 24 / k * 2);
+        var multi = p.h > lineH * 2.6;
+        var f = document.createElement(multi ? 'textarea' : 'input');
+        f.className = 'op-field op-field-real';
+        if (!multi) f.type = p.pw ? 'password' : 'text';
+        f.value = p.t || ''; f.disabled = !!p.off;
+        f.setAttribute('aria-label', p.hint || p.t || 'Text field');
+        var padL = first ? Math.max(0, first.l.x - p.x) : Math.min(16 / k, p.w * 0.05);
+        var padT = first ? Math.max(0, first.l.y - p.y) : (multi ? 12 / k : (p.h - lineH) / 2);
+        f.style.padding = padT * k + 'px ' + padL * k + 'px 0 ' + padL * k + 'px';
+        f.style.lineHeight = lineH * k + 'px';
+        f.style.fontSize = (first ? first.l.fs : lineH * 0.6) * k + 'px';
+        if (first && first.l.fw) f.style.fontWeight = first.l.fw;
+        f.addEventListener('focus', function () {
+          if (f.classList.contains('op-on')) return;
+          f.classList.add('op-on');
+          ts.forEach(function (d) { d.el.style.visibility = 'hidden'; });
+          var c = ts.filter(function (d) { return d.l.t !== p.hint; })[0] || first;
+          f.style.color = c ? c.l.c : 'inherit';
+        });
+        place(f, p);
       } else if (p.k === 'field') {
         var f = document.createElement('input');
         f.className = 'op-field'; f.type = p.pw ? 'password' : 'text';
@@ -130,11 +180,15 @@
         var square = p.w < p.h * 1.4;
         var flip = document.createElement('span'); flip.className = square ? 'op-tick' : 'op-flip';
         if (square) flip.style.background = p.on ? 'var(--op-tog-bg,#fff)' : 'var(--accent)';
+        else if (real) { var pic = imgIn(p); flip = null; b._pic = pic && pic.el; }
         else { flip.style.backgroundImage = 'url("' + (p.s ? content : shot) + '")'; }
-        b.appendChild(flip);
+        if (flip) b.appendChild(flip);
         b.addEventListener('click', function (e) {
           e.stopPropagation();
-          if (!square && !flip.style.backgroundSize) sizeFlip(flip, p, k, pg, W, H);
+          if (!flip) {
+            // The switch's own picture, mirrored, so its knob moves across.
+            if (b._pic) b._pic.style.transform = b._pic.style.transform ? '' : 'scaleX(-1)';
+          } else if (!square && !flip.style.backgroundSize) sizeFlip(flip, p, k, pg, W, H);
           b.classList.toggle('op-flipped');
           b.setAttribute('aria-checked', String(b.classList.contains('op-flipped') ? !p.on : !!p.on));
         });
@@ -171,6 +225,40 @@
         if (p.to && byId[p.to]) open(p.to);
       });
       root.appendChild(b);
+    });
+  }
+  // One painted element of a rebuilt Android screen.
+  function paintLayer(l, k) {
+    var el;
+    if (l.k === 'img') {
+      el = new Image(); el.className = 'op-li'; el.alt = ''; el.draggable = false;
+      el.src = blobSrc(l.img, l.type);
+    } else if (l.k === 'text') {
+      el = document.createElement('div'); el.className = 'op-lt';
+      el.textContent = l.t;
+      el.style.fontSize = l.fs * k + 'px'; el.style.lineHeight = l.h * k + 'px'; el.style.color = l.c;
+      if (l.fw) el.style.fontWeight = l.fw;
+      if (l.it) el.style.fontStyle = 'italic';
+      if (l.mono) el.style.fontFamily = 'ui-monospace,Menlo,Consolas,monospace';
+      if (l.ls) el.style.letterSpacing = l.ls + 'em';
+    } else {
+      el = document.createElement('div'); el.className = 'op-l';
+      if (l.bg) el.style.background = l.bg;
+      if (l.r) el.style.borderRadius = Math.min(l.r, l.w / 2, l.h / 2) * k + 'px';
+      if (l.bw) el.style.border = Math.max(1, l.bw * k) + 'px solid ' + l.bc;
+    }
+    if (l.sh && l.k !== 'text') el.style.boxShadow = '0 ' + (l.sh * k * 0.35) + 'px ' + (l.sh * k) + 'px rgba(0,0,0,.18)';
+    el.style.left = l.x * k + 'px'; el.style.top = l.y * k + 'px';
+    if (l.k !== 'text') el.style.width = l.w * k + 'px';
+    el.style.height = l.h * k + 'px';
+    return el;
+  }
+  // The browser's font is a little wider or narrower than the phone's: stretch each line to the phone's width.
+  function fitText(drawn, k) {
+    drawn.forEach(function (d) {
+      if (d.l.k !== 'text') return;
+      var want = d.l.w * k, got = d.el.scrollWidth;
+      if (got > 0 && Math.abs(got - want) > Math.max(1, want * 0.015)) d.el.style.transform = 'scaleX(' + Math.min(1.25, Math.max(0.75, want / got)) + ')';
     });
   }
   function ripple(btn, e) {
