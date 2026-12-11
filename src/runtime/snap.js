@@ -10,6 +10,9 @@
   var COLORS = M.colors || { tabs: '#7c7bff', stack: '#38bdf8', auth: '#f472b6' };
   var byId = {};
   M.screens.forEach(function (s) { byId[s.id] = s; });
+  // Menus, dialogs and drawers open over a screen: they aren't pages of their own in the list or the map.
+  var PAGES = M.screens.filter(function (s) { return !s.over; });
+  function home(id) { var s = byId[id]; return s && s.over && byId[s.over] ? home(s.over) : id; }
   var edges = [];
   M.screens.forEach(function (s) {
     (s.spots || []).forEach(function (p) { if (p.to && byId[p.to] && p.to !== s.id) edges.push({ from: s.id, to: p.to, label: p.label || '' }); });
@@ -27,7 +30,7 @@
     if (!s) return;
     cur = s;
     host.innerHTML = '';
-    if (s.page) { buildPage(s, dir); return afterShow(s); }
+    if (s.page) { buildPage(s, s.over ? null : dir); return afterShow(s); }
     var img = new Image();
     img.alt = s.name;
     img.draggable = false;
@@ -89,6 +92,8 @@
     }
     if (real) drawn.forEach(function (d, i) { if (!d.l.s && pg.at >= 0 && i >= pg.at) root.appendChild(d.el); });
     if (real) requestAnimationFrame(function () { fitText(drawn, k); });
+    // A popup: the screen under it stays as it was; only the popup's own elements come in, animated.
+    var over = s.over && byId[s.over] && byId[s.over].page && real ? popup(s, pg, drawn, root, k, H) : null;
     // The painted text inside a field, hidden while the field is typed in.
     function textIn(p) {
       return drawn.filter(function (d) {
@@ -103,9 +108,14 @@
       })[0];
     }
     var place = function (el, p) {
+      if (over && !p.s) {
+        // Under the popup's shade nothing can be tapped: a tap there closes the popup instead.
+        var cx = p.x + p.w / 2, cy = p.y + p.h / 2, b = over.box;
+        if (cx < b.x || cx > b.x + b.w || cy < b.y || cy > b.y + b.h) return;
+      }
       el.style.left = p.x * k + 'px'; el.style.top = p.y * k + 'px';
       el.style.width = p.w * k + 'px'; el.style.height = p.h * k + 'px';
-      (p.s && inner ? inner : root).appendChild(el);
+      (over && !p.s ? over.body : p.s && inner ? inner : root).appendChild(el);
     };
     // Where each button leads: the recorded hotspots, matched by position (or by what the button says).
     var spots = (s.spots || []).map(function (p) {
@@ -205,6 +215,8 @@
           e.stopPropagation();
           if (scroller && scroller._moved) return;
           // A button greyed out until a form is filled in still leads where onepeek went through it.
+          // In a menu or dialog, a choice that leads nowhere new closes it, as it does in the app.
+          if (s.over && !(sp && (sp.to || sp.ext))) return setTimeout(back, 120);
           if (p.off && !(sp && (sp.to || sp.ext))) return flash('This button is turned off until the form is filled in.');
           if (sp && sp.ext) return flash('This opens ' + sp.ext + ', outside the app.');
           if (sp && sp.to && byId[sp.to] && sp.to !== s.id) return setTimeout(function () { open(sp.to); }, 120);
@@ -226,6 +238,39 @@
       });
       root.appendChild(b);
     });
+  }
+  // The popup's elements are the ones its screen doesn't have; they go into a layer of their own that
+  // animates in the way the app's own does: a drawer slides from the side, a sheet rises, a menu or
+  // dialog grows from where it's anchored. The rest of the screen is the same one already showing.
+  function popup(s, pg, drawn, root, k, H) {
+    var key = function (l) { return [l.k, l.x, l.y, l.w, l.h, l.t || '', l.bg || '', l.img || ''].join('|'); };
+    var under = {};
+    byId[s.over].page.layers.forEach(function (l) { under[key(l)] = (under[key(l)] || 0) + 1; });
+    var mine = drawn.filter(function (d) { if (d.l.s) return false; var kk = key(d.l); if (under[kk]) { under[kk]--; return false; } return true; });
+    if (!mine.length) return null;
+    var full = function (l) { return l.k === 'box' && l.w >= pg.px * 0.98 && l.h >= (pg.top || H / k) * 0.9 && l.x <= 1 && l.y <= 1; };
+    var dims = mine.filter(function (d) { return full(d.l) && /rgba|#[0-9a-f]{8}/i.test(d.l.bg || ''); });
+    var body = mine.filter(function (d) { return dims.indexOf(d) < 0; });
+    var box = body.reduce(function (b, d) {
+      var l = d.l; return { x: Math.min(b.x, l.x), y: Math.min(b.y, l.y), r: Math.max(b.r, l.x + l.w), b: Math.max(b.b, l.y + l.h) };
+    }, { x: 1e9, y: 1e9, r: -1e9, b: -1e9 });
+    box = { x: box.x, y: box.y, w: box.r - box.x, h: box.b - box.y };
+    var PH = H / k;
+    var kind = box.x <= 2 && box.h >= PH * 0.8 && box.w < pg.px * 0.999 ? 'drawer'
+      : box.x <= 2 && box.h >= PH * 0.8 ? 'drawer'
+      : box.y + box.h >= PH - 2 && box.w >= pg.px * 0.9 ? 'sheet' : 'pop';
+    var wrap = document.createElement('div'); wrap.className = 'op-over op-over-' + kind;
+    var shade = document.createElement('div'); shade.className = 'op-over-shade';
+    // A drawer's shade is drawn by the app as one big translucent rectangle that isn't kept as an element.
+    if (kind === 'drawer' && !dims.length) shade.style.background = 'rgba(0,0,0,.32)';
+    dims.forEach(function (d) { shade.appendChild(d.el); });
+    shade.addEventListener('click', function (e) { e.stopPropagation(); back(); });
+    var b = document.createElement('div'); b.className = 'op-over-body';
+    if (kind === 'pop') b.style.transformOrigin = (box.x + box.w / 2 > pg.px / 2 ? (box.x + box.w) * k + 'px ' : box.x * k + 'px ') + box.y * k + 'px';
+    if (kind === 'drawer') b.style.setProperty('--op-from', -(box.x + box.w) * k + 'px');
+    body.forEach(function (d) { b.appendChild(d.el); });
+    wrap.appendChild(shade); wrap.appendChild(b); root.appendChild(wrap);
+    return { body: b, box: box };
   }
   // One painted element of a rebuilt Android screen.
   function paintLayer(l, k) {
@@ -335,9 +380,23 @@
       }
     });
   }
-  function open(id) { if (cur) stack.push(cur.id); show(id, 'in'); closeOverlays(); setLive(false); }
+  function open(id) {
+    var to = byId[id];
+    // Opening a popup over the screen it belongs to: no page change, the popup animates in.
+    var inPlace = to && to.over && cur && (cur.id === to.over || cur.over === to.over);
+    if (cur && cur.over && !inPlace) { stack.push(cur.over); } else if (cur && !(inPlace && cur.over)) stack.push(cur.id);
+    show(id, inPlace ? null : 'in'); closeOverlays(); setLive(false);
+  }
   function back() {
     if (isLive()) { try { live.contentWindow.history.back(); } catch (e) {} return; }
+    var b = host.querySelector('.op-over');
+    if (b && cur && cur.over) {
+      // Close the popup the way it came in, then the screen under it is what's left.
+      var under = cur.over;
+      if (stack.length && stack[stack.length - 1] === under) stack.pop();
+      b.classList.add('op-out');
+      return setTimeout(function () { show(under, null); }, 200);
+    }
     if (stack.length) show(stack.pop(), 'back'); else flash('This is the first screen.');
   }
   function restart() {
@@ -456,7 +515,7 @@
   // ── screen list ────────────────────────────────────────────────────────
   function renderList(q) {
     q = (q || '').toLowerCase();
-    $('#op-list').innerHTML = M.screens.filter(function (s) { return !q || (s.name + ' ' + (s.activity || '')).toLowerCase().indexOf(q) >= 0; }).map(function (s) {
+    $('#op-list').innerHTML = PAGES.filter(function (s) { return !q || (s.name + ' ' + (s.activity || '')).toLowerCase().indexOf(q) >= 0; }).map(function (s) {
       return '<button class="op-list-row" data-go="' + esc(s.id) + '"><span class="op-dot" style="background:' + (COLORS[s.kind] || '#8b8cff') + '"></span><span>' + esc(s.name) + '</span><span class="op-list-path">' + esc(s.activity || '') + '</span></button>';
     }).join('');
   }
@@ -469,9 +528,9 @@
   function startGraph() {
     if (!window.Graph3D) return;
     var pairs = {}, links = [];
-    edges.forEach(function (e) { var k = e.from + '>' + e.to; if (pairs[k]) return; pairs[k] = 1; links.push({ source: e.from, target: e.to }); });
+    edges.forEach(function (e) { var a = home(e.from), b = home(e.to), k = a + '>' + b; if (a === b || pairs[k]) return; pairs[k] = 1; links.push({ source: a, target: b }); });
     graph = new window.Graph3D($('#op-graph'), {
-      nodes: M.screens.map(function (s) { return { id: s.id, label: s.name, kind: s.kind }; }),
+      nodes: PAGES.map(function (s) { return { id: s.id, label: s.name, kind: s.kind }; }),
       links: links,
     }, {
       colors: COLORS,
@@ -518,7 +577,7 @@
       setTimeout(function () { if (graph) graph.resize(); }, 50);
     });
   });
-  $('#op-stats').textContent = M.screens.length + ' screens · ' + edges.length + ' connections';
+  $('#op-stats').textContent = PAGES.length + ' screens · ' + uniq(edges.map(function (e) { return home(e.from) + '>' + home(e.to); }).filter(function (k) { var p = k.split('>'); return p[0] !== p[1]; })).length + ' connections';
 
   show(M.start, null);
   $('#op-loader').classList.add('gone');

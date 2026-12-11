@@ -40,6 +40,22 @@ body.op-hints .op-spot{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent
 .op-pg.op-real{background:#fff}
 .op-txt{position:absolute;color:transparent;white-space:pre;overflow:hidden;line-height:1;font-family:Roboto,system-ui,sans-serif;cursor:text;z-index:1}
 .op-txt::selection{background:color-mix(in srgb,var(--accent) 35%,transparent);color:transparent}
+.op-over{position:absolute;inset:0;z-index:3}
+.op-over-shade{position:absolute;inset:0;animation:op-fade .22s ease-out both}
+.op-over-body{position:absolute;inset:0;pointer-events:none}
+.op-over-body>*{pointer-events:auto}
+.op-over-pop .op-over-body{animation:op-pop .2s cubic-bezier(.2,.8,.2,1) both}
+.op-over-drawer .op-over-body{animation:op-drawer .28s cubic-bezier(.2,.8,.2,1) both}
+.op-over-sheet .op-over-body{animation:op-sheet .3s cubic-bezier(.2,.8,.2,1) both}
+.op-over.op-out .op-over-shade{animation:op-fade .2s ease-in reverse both}
+.op-over-pop.op-out .op-over-body{animation:op-pop .16s ease-in reverse both}
+.op-over-drawer.op-out .op-over-body{animation:op-drawer .2s ease-in reverse both}
+.op-over-sheet.op-out .op-over-body{animation:op-sheet .2s ease-in reverse both}
+@keyframes op-fade{from{opacity:0}to{opacity:1}}
+@keyframes op-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes op-drawer{from{transform:translateX(var(--op-from,-100%))}to{transform:none}}
+@keyframes op-sheet{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.op-over *{animation:none!important}}
 .op-press{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;outline:none;z-index:2;border-radius:10px;overflow:hidden;-webkit-tap-highlight-color:transparent}
 .op-press::after{content:"";position:absolute;inset:0;background:currentColor;color:#000;opacity:0;transition:opacity .25s}
 .op-press:hover::after{opacity:.04}

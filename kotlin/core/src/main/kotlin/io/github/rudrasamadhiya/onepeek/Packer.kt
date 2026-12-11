@@ -36,6 +36,7 @@ object Packer {
                 )
             }
             val entry = linkedMapOf<String, Any?>("id" to s.id, "name" to s.name, "kind" to s.kind, "activity" to s.activity, "type" to type, "spots" to spots)
+            s.over?.let { entry["over"] = it }
             s.page?.let { pg ->
                 // The rebuilt screen: the whole scrolling content as one tall image, and every element.
                 val content = pg.content?.let { compress(it, imageWidth) }

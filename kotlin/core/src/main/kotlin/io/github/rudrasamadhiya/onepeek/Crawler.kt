@@ -24,7 +24,15 @@ data class Options(
             "phone" to "9876543210", "mobile" to "9876543210", "number" to "9876543210",
             "name" to "Demo User", "user" to "demo", "search" to "demo",
             "address" to "1 Demo Street", "city" to "Demo City", "zip" to "100001", "pincode" to "100001",
+            "title" to "Buy groceries", "subject" to "Buy groceries",
+            "description" to "Milk, eggs and bread", "note" to "Milk, eggs and bread", "message" to "Hello from onepeek",
+            "comment" to "Looks good", "detail" to "Milk, eggs and bread",
+            "quantity" to "2", "qty" to "2", "amount" to "100", "price" to "100", "count" to "2",
         )
+        /** Buttons that send a form (and change what other screens show). */
+        val SUBMIT = Regex("""(?i)\b(save|add|create|done|submit|send|post|ok|confirm|update|apply|finish|next)\b|^\+$""")
+        /** What goes in a field nothing above matches, so forms can still be saved. */
+        const val ANY_FIELD = "Demo"
     }
 }
 
@@ -45,6 +53,8 @@ class Screen(
     val path: List<Locator>,
     var kind: String = "stack",
 ) {
+    /** A menu, dialog, drawer or sheet: the id of the screen it opens over. */
+    var over: String? = null
     val spots = mutableListOf<Spot>()
     /** The screen rebuilt from its parts (full scrolling content, every element), when the device can. */
     var page: Page? = null
@@ -84,6 +94,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         // Fill the form first: buttons like "Continue" are often disabled until the fields have text.
         val here = settle()?.let { fillInputs(it); settle() ?: it } ?: return
         val targets = tapTargets(here).take(o.maxTapsPerScreen)
+        val formHere = here.all().any { it.editable && it.enabled && it.pkg == o.pkg }
         var moved = false
         for ((i, t) in targets.withIndex()) {
             if (timeUp() || screens.size >= o.maxScreens) return
@@ -110,7 +121,15 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
             // Looks like the same screen, but something opened or moved (a drawer still sliding in): start the next tap afresh.
             moved = actions(after) != actions(before)
             if (known?.id == s.id) continue // nothing changed: a toggle, a field, a no-op
-            val target = known ?: capture(after, s.path + t).also { queue += it; o.log("+ ${it.name}  (${label} on ${s.name})") }
+            // A form sent from here, back on a screen already found that now shows something new (the task
+            // just added in its list): that's the screen after the change, worth keeping as well.
+            var after2: String? = null
+            if (known != null && formHere && Options.SUBMIT.containsMatchIn(label)) {
+                val base = known!!.name.substringBefore(" · ")
+                val fresh = sig(after, d.activity() ?: "").body - known!!.signature.body
+                if (fresh.isNotEmpty() && screens.count { it.name.startsWith("$base · ") } < 3) { after2 = "$base · " + (labelName(label) ?: "after"); known = null }
+            }
+            val target = known ?: capture(after, s.path + t, s, after2).also { queue += it; o.log("+ ${it.name}  (${label} on ${s.name})") }
             if (s.spots.none { it.to == target.id && it.label == label }) s.spots += Spot(t.bounds, label, to = target.id)
         }
     }
@@ -164,14 +183,16 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         }
     }
 
-    private fun capture(root: UiNode, path: List<Locator>): Screen {
+    private fun capture(root: UiNode, path: List<Locator>, from: Screen? = null, name: String? = null): Screen {
         if (d.keyboardShown()) { d.back(); d.pause(400) }
         val tree = settle() ?: root
         val png = d.screenshot()
         val act = d.activity() ?: ""
-        val s = Screen("s${screens.size}", uniqueName(nameOf(tree, act, path)), act.substringAfter('/'), sig(tree, act), png,
+        val s = Screen("s${screens.size}", uniqueName(name ?: nameOf(tree, act, path)), act.substringAfter('/'), sig(tree, act), png,
             tree.bounds.w.coerceAtLeast(1), tree.bounds.h.coerceAtLeast(1), path)
         s.page = runCatching { d.page() }.getOrNull()
+        // Opened over the screen it came from: the viewer shows it as a popup there, not as a page.
+        if (from != null && overlay(tree)) s.over = from.over ?: from.id
         screens += s
         return s
     }
@@ -179,6 +200,15 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
     private fun identify(root: UiNode): Screen? {
         val now = sig(root, d.activity() ?: "")
         return screens.mapNotNull { s -> score(s.signature, now)?.let { s to it } }.maxByOrNull { it.second }?.first
+    }
+
+    /** A dialog or menu window, or a drawer or sheet with a shade under it covering the screen. */
+    private fun overlay(root: UiNode): Boolean {
+        if (root.cls == "window" && root.children.count { it.pkg == o.pkg } > 1) return true
+        val screen = root.bounds
+        val all = root.all().toList()
+        val shade = all.indexOfLast { it !== root && it.clickable && it.bounds.area >= screen.area * 0.9 && it.pkg == o.pkg }
+        return shade >= 0 && all.drop(shade + 1).any { it.clickable }
     }
 
     private fun actions(root: UiNode): Set<String> =
@@ -220,7 +250,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         var typed = false
         for (f in root.all().filter { it.editable && it.enabled && it.pkg == o.pkg && it.bounds.area > 0 && it.text.isBlank() }) {
             val key = listOf(f.hint, f.desc, f.resTail, f.label()).joinToString(" ").lowercase()
-            val value = if (f.password) o.inputs["password"] else o.inputs.entries.firstOrNull { key.contains(it.key.lowercase()) }?.value
+            val value = if (f.password) o.inputs["password"] else o.inputs.entries.firstOrNull { key.contains(it.key.lowercase()) }?.value ?: Options.ANY_FIELD
             if (value == null) continue
             d.tap(f.bounds.cx, f.bounds.cy); d.pause(250)
             d.type(value); d.pause(250)
@@ -277,7 +307,9 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
     }
 
     /** What identifies a screen: its activity, its title, and how many of each kind of element it has. */
-    data class Sig(val activity: String, val title: String, val struct: Set<String>, val texts: Set<String>, val windows: Int = 1)
+    data class Sig(val activity: String, val title: String, val struct: Set<String>, val texts: Set<String>, val windows: Int = 1,
+                   /** All the words shown, to notice a screen that now shows more (an item just added). */
+                   val body: Set<String> = emptySet())
 
     companion object {
         private val TITLE_ID = Regex("(?i)(toolbar|title|action_bar|app_bar|header)")
@@ -317,7 +349,9 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
             }
             // A dialog or menu open over the screen is another window: that's a different screen.
             val windows = if (root.cls == "window") root.children.count { it.pkg == root.pkg }.coerceAtLeast(1) else 1
-            return Sig(activity.substringAfter('/'), titleOf(root)?.let(::norm) ?: "", struct, texts, windows)
+            val body = shown.all().filter { onScreen(root, it) && !it.editable }.map { it.text.ifBlank { it.desc }.trim() }
+                .filter { it.length in 2..60 }.map(::norm).toSet()
+            return Sig(activity.substringAfter('/'), titleOf(root)?.let(::norm) ?: "", struct, texts, windows, body)
         }
 
         /** The middle of [n] is on the screen. */
@@ -336,8 +370,9 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
             val tx = jaccard(a.texts - a.title - b.title, b.texts - a.title - b.title)
             // Different titles: only the same screen showing other content (one product vs another),
             // with the same layout and the same buttons.
-            if (a.title.isNotEmpty() && b.title.isNotEmpty() && a.title != b.title) return if (st >= 0.95 && tx >= 0.75) st + tx else null
-            return if (st >= 0.75 && tx >= 0.4) st + tx else null
+            if (a.title.isNotEmpty() && b.title.isNotEmpty() && a.title != b.title) return if (st >= 0.95 && tx >= 0.75) st + tx + 0.5 * jaccard(a.body, b.body) else null
+            // The words shown break ties: a list before and after an item was added.
+            return if (st >= 0.75 && tx >= 0.4) st + tx + 0.5 * jaccard(a.body, b.body) else null
         }
 
         fun jaccard(a: Set<String>, b: Set<String>): Double {

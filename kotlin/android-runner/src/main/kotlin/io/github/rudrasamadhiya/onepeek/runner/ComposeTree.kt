@@ -40,12 +40,17 @@ internal class ComposeTree private constructor() {
             ?: c?.methods?.firstOrNull { it.name == "measureAndLayout" && it.parameterCount == 1 && it.parameterTypes[0] == Boolean::class.javaPrimitiveType }
     }
 
-    fun dump(v: View, pkg: String, sb: StringBuilder, ox: Int = 0, oy: Int = 0) = node((v as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode, pkg, sb, ox, oy, root = true)
+    fun dump(v: View, pkg: String, sb: StringBuilder, ox: Int = 0, oy: Int = 0) {
+        // From the root, not the window: inside a popup Compose's window position is off (see inWindow).
+        dumpAt = IntArray(2).also { v.getLocationInWindow(it) }.let { androidx.compose.ui.geometry.Offset(it[0].toFloat(), it[1].toFloat()) }
+        node((v as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode, pkg, sb, ox, oy, root = true)
+    }
+    private var dumpAt = androidx.compose.ui.geometry.Offset.Zero
 
     private fun node(n: SemanticsNode, pkg: String, sb: StringBuilder, ox: Int, oy: Int, root: Boolean = false) {
         val c = n.config
         if (!root) {
-            val r = n.boundsInWindow
+            val r = n.boundsInRoot.translate(dumpAt)
             if (r.width <= 0f || r.height <= 0f) return
             val editable = c.contains(SemanticsActions.SetText)
             val text = c.getOrNull(SemanticsProperties.EditableText)?.text

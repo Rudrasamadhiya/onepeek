@@ -30,7 +30,9 @@ import java.time.Duration
  * It speaks the same language as a phone (uiautomator XML, PNGs, taps), so the crawler doesn't know the difference.
  */
 private const val PUMP_BUDGET_NS = 300_000_000L
-private val WORKER =Regex("""DefaultDispatcher-worker|arch_disk_io|AsyncTask|ModernAsyncTask|pool-\d+-thread|OkHttp|Rx\w*Scheduler|RxComputation|WM\.task|androidx\.work|Room|Coil|Glide|kotlinx\.coroutines""")
+private val WORKER =Regex("""DefaultDispatcher-worker|arch_disk_io|AsyncTask|ModernAsyncTask|pool-\d+-thread|OkHttp|Rx\w*Scheduler|RxComputation|WM\.task|androidx\.work|Room|Coil|Glide|glide-|Picasso|Fresco|FrescoIo|coil|kotlinx\.coroutines""")
+/** Threads that fetch pictures: waiting on the network there is a photo on its way, worth the wait. */
+private val IMAGES = Regex("""(?i)glide|coil|picasso|fresco""")
 
 class RoboDevice : Device {
     private val app get() = RuntimeEnvironment.getApplication()
@@ -99,8 +101,12 @@ class RoboDevice : Device {
 
     /** Is any of the usual background worker threads running right now (not parked waiting for work)? */
     private fun backgroundBusy(): Boolean = Thread.getAllStackTraces().any { (t, stack) ->
-        t !== Thread.currentThread() && t.state == Thread.State.RUNNABLE && WORKER.containsMatchIn(t.name) &&
-            stack.none { f -> f.className.startsWith("sun.nio") || f.className.startsWith("java.net") || f.methodName.contains("socketRead") }
+        t !== Thread.currentThread() && WORKER.containsMatchIn(t.name) && when (t.state) {
+            Thread.State.RUNNABLE -> IMAGES.containsMatchIn(t.name) || stack.none { f -> f.className.startsWith("sun.nio") || f.className.startsWith("java.net") || f.methodName.contains("socketRead") }
+            // The app's own work waiting on purpose (a delay before the data comes): still on its way.
+            Thread.State.TIMED_WAITING -> stack.take(3).any { f -> f.className == "java.lang.Thread" && f.methodName == "sleep" }
+            else -> false
+        }
     }
 
     /** Robolectric doesn't start activities by itself: start the app's own, and mark the rest as outside the app. */

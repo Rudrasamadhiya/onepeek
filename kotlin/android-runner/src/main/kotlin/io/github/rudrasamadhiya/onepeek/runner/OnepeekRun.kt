@@ -23,6 +23,8 @@ class OnepeekRun {
     private fun prop(k: String) = System.getProperty("onepeek.$k")?.takeIf { it.isNotBlank() }
 
     @Test fun crawl() {
+        // -Ponepeek.debugDir: the app's own log too (why an image or a screen didn't load).
+        if (prop("debugDir") != null) org.robolectric.shadows.ShadowLog.stream = System.err
         val app = RuntimeEnvironment.getApplication()
         val pkg = app.packageName
         val label = runCatching { app.applicationInfo.loadLabel(app.packageManager).toString() }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
