@@ -93,4 +93,17 @@ UI hierchary dumped to: /dev/tty"""
         assertTrue(sum.connections >= 10, "connections: ${sum.connections}")
         println("wrote ${out.absolutePath} (${sum.bytes / 1024} KB, ${sum.screens} screens, ${sum.connections} connections)")
     }
+
+    @Test fun `paths of the computer that ran the app don't reach the page`() {
+        val json = Json.write(mapOf("t" to "Folder Documents C:\\Users\\someone\\AppData\\Local\\Temp\\robolectric-1", "u" to "D:\\proj\\build\\onepeek\\tmp\\x"))
+        val out = Packer.hidePaths(json, listOf("C:\\Users\\someone" to "/sdcard", "D:\\proj\\build\\onepeek\\tmp" to "/data", "C:\\" to "/", "D:\\" to "/"))
+        assertTrue("someone" !in out && "proj" !in out, out)
+        assertTrue(out.contains("Folder Documents /sdcard"), out)
+        // A path the app cut short still goes.
+        val cut = Packer.hidePaths(Json.write(mapOf("t" to "Notebook D:\\proj\\build\\one")), listOf("D:\\proj\\build\\onepeek\\tmp" to "/data"))
+        assertTrue("proj" !in cut && cut.contains("Notebook /data"), cut)
+        // The rest of a path that wrapped onto its own line.
+        val tail = Packer.hidePaths(Json.write(mapOf("t" to "build\\onepeek\\tmp\\robolectric-1", "u" to "a/b and 50/50")), listOf("D:\\proj\\build\\onepeek\\tmp" to "/data"))
+        assertTrue("onepeek" !in tail && tail.contains("a/b and 50/50"), tail)
+    }
 }

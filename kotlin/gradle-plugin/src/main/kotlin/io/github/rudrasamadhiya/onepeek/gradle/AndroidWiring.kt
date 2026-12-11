@@ -101,6 +101,14 @@ internal object AndroidWiring {
                 t.maxHeapSize = "2g"
                 // The image cache sits under java.net's own connection handlers (see ImageCache).
                 t.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED")
+                // Android looks a class up only when code that uses it runs; the JVM's verifier looks up every
+                // class a method mentions as it loads. Apps whose libraries mention classes they don't ship
+                // (an old support-library callback in a branch never taken) run on a phone but not here.
+                t.jvmArgs("-XX:+UnlockDiagnosticVMOptions", "-XX:-BytecodeVerificationRemote")
+                // The app's files (its storage, its databases) under build/onepeek, not in the computer's temp folder.
+                val tmp = project.layout.buildDirectory.dir("onepeek/tmp").map { it.asFile }
+                t.doFirst { tmp.get().mkdirs() }
+                t.jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Djava.io.tmpdir=" + tmp.get().absolutePath) })
                 t.outputs.upToDateWhen { false }
                 t.reports.html.required.set(false)
                 t.reports.junitXml.required.set(false)

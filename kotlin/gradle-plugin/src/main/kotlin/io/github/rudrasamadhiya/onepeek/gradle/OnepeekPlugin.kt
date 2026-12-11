@@ -61,7 +61,12 @@ class OnepeekPlugin : Plugin<Project> {
                 val want = prefix + ext.variant.get().replaceFirstChar { it.uppercase() }
                 // An app with product flavors has no plain "debug": take the first flavor's (fossDebug, freeDebug…).
                 val names = project.tasks.names
-                listOf(if (want in names) want else names.filter { it.startsWith(prefix) && it.endsWith(want.removePrefix(prefix)) && it.length > want.length && it[prefix.length].isUpperCase() && (prefix == "onepeekRecord" || !it.startsWith("onepeekRecord")) }.minOrNull() ?: want)
+                // The everyday build first (default, prod, full…), not a test or internal one that sorts first.
+                val main = Regex("(?i)default|prod|full|standard|release|store|play|main|normal")
+                val test = Regex("(?i)test|mock|demo|dev|internal|staging|debugonly|qa")
+                val flavored = names.filter { it.startsWith(prefix) && it.endsWith(want.removePrefix(prefix)) && it.length > want.length && it[prefix.length].isUpperCase() && (prefix == "onepeekRecord" || !it.startsWith("onepeekRecord")) }
+                fun flavor(t: String) = t.removePrefix(prefix).removeSuffix(want.removePrefix(prefix))
+                listOf(if (want in names) want else flavored.sortedWith(compareBy({ if (main.containsMatchIn(flavor(it))) 0 else if (test.containsMatchIn(flavor(it))) 2 else 1 }, { it })).firstOrNull() ?: want)
             })
             t.doFirst { if (!found) throw GradleException("onepeek works in an Android app module (com.android.application). Apply it in app/build.gradle.kts.") }
         }

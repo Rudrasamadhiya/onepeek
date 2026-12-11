@@ -13,6 +13,13 @@ data class Options(
     val inputs: Map<String, String> = DEFAULT_INPUTS,
     val quietAnimations: Boolean = true,
     val log: (String) -> Unit = {},
+    /**
+     * Names of folders that exist only on the computer running the app (its drive roots, its home folder).
+     * A screen listing several of them is the computer's files, not the app's: it's never kept.
+     */
+    val hostNames: Set<String> = emptySet(),
+    /** Paths on the computer running the app, and what to show instead, for any text that mentions them. */
+    val hostPaths: List<Pair<String, String>> = emptyList(),
 ) {
     companion object {
         val DEFAULT_SKIP = Regex(
@@ -108,7 +115,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
             val node = find(before, t) ?: continue
             d.tap(node.bounds.cx, node.bounds.cy)
             d.pause(500)
-            val after = settle() ?: continue
+            var after = settle() ?: continue
             val label = t.label.ifBlank { "Button" }
             if (after.pkg.isNotEmpty() && after.pkg != o.pkg) {
                 s.spots += Spot(t.bounds, label, external = appName(after.pkg))
@@ -116,12 +123,37 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
                 d.back(); d.pause(600)
                 continue
             }
+            if (hostFiles(after)) {
+                o.log("  ${label} -> files of this computer, not the app's: left out")
+                d.back(); d.pause(500)
+                continue
+            }
             var known = identify(after)
             // A drawer, a bottom sheet or an expanded section: the screen is still there, with new buttons on it.
             if (known?.id == s.id && (actions(after) - actions(before)).size >= 2) known = null
             if (System.getProperty("onepeek.debugDir") != null) o.log("    tap '${t.label}' on ${s.name} @${node.bounds} -> ${known?.name ?: "NEW"} gained=${actions(after) - actions(before)} windows=${after.children.size}/${after.cls}")
+            // A walkthrough: Next shows the next page of the same layout. Keep pressing it until the app moves on.
+            var taps = 1
+            if (known?.id == s.id && STEP.containsMatchIn(label)) {
+                val act = d.activity() ?: ""
+                var prev = sig(before, act).body
+                // Pages of a walkthrough look alike (one may pass for a page already seen): go on while the
+                // button is still there and each press shows something new.
+                while (taps < 12 && known?.id != null && known?.activity == s.activity) {
+                    val body = sig(after, act).body
+                    if (body == prev) break // pressing it changes nothing
+                    prev = body
+                    val again = find(after, t) ?: break
+                    d.tap(again.bounds.cx, again.bounds.cy); d.pause(500)
+                    after = settle() ?: break
+                    taps++
+                    if (after.pkg.isNotEmpty() && after.pkg != o.pkg) break
+                    known = identify(after)
+                }
+                if (taps > 1) o.log("  ${label} x$taps -> ${known?.name ?: "new screen"}")
+            }
             // Looks like the same screen, but something opened or moved (a drawer still sliding in): start the next tap afresh.
-            moved = actions(after) != actions(before)
+            moved = actions(after) != actions(before) || taps > 1
             if (known?.id == s.id) continue // nothing changed: a toggle, a field, a no-op
             // A form sent from here, back on a screen already found that now shows something new (the task
             // just added in its list): that's the screen after the change, worth keeping as well.
@@ -131,7 +163,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
                 val fresh = sig(after, d.activity() ?: "").body - known!!.signature.body
                 if (fresh.isNotEmpty() && screens.count { it.name.startsWith("$base · ") } < 3) { after2 = "$base · " + (labelName(label) ?: "after"); known = null }
             }
-            val target = known ?: capture(after, s.path + t, s, after2).also { queue += it; o.log("+ ${it.name}  (${label} on ${s.name})") }
+            val target = known ?: capture(after, s.path + List(taps) { t }, s, after2).also { queue += it; o.log("+ ${it.name}  (${label} on ${s.name})") }
             if (s.spots.none { it.to == target.id && it.label == label }) s.spots += Spot(t.bounds, label, to = target.id)
         }
     }
@@ -245,6 +277,13 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         return shade >= 0 && all.drop(shade + 1).any { it.clickable }
     }
 
+    /** The app is showing the computer's own folders (a file browser gone up past its storage). */
+    private fun hostFiles(root: UiNode): Boolean {
+        if (o.hostNames.isEmpty()) return false
+        val shown = root.all().flatMap { sequenceOf(it.text, it.desc) }.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        return shown.count { t -> o.hostNames.any { n -> t == n || t.startsWith("$n ") || t.startsWith("Folder $n") } } >= 3
+    }
+
     private fun actions(root: UiNode): Set<String> =
         root.all().filter { it.clickable && it.enabled && it.pkg == o.pkg && onScreen(root, it) }.map { it.label() }.filter { it.isNotBlank() }.toSet()
 
@@ -355,19 +394,23 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
 
     companion object {
         private val TITLE_ID = Regex("(?i)(toolbar|title|action_bar|app_bar|header)")
+        /** The button that turns the page of a walkthrough. */
+        private val STEP = Regex("""(?i)^\s*(next|skip|continue)\b|^\s*[›>→]\s*$""")
         private val FORWARD = Regex("(?i)^\\s*(continue|next|sign ?in|log ?in|sign ?up|register|verify|submit|get started|start|done|finish|confirm|proceed|let.?s go)\\b")
         private val NUMBERS = Regex("^[\\d\\s:.,%₹\$€£+-]+\$")
 
         /** The screen's title: a toolbar/title element, else the biggest fixed text near the top. */
         fun titleOf(root: UiNode): String? {
             val h = root.bounds.h
-            root.all().firstOrNull { n -> TITLE_ID.containsMatchIn(n.resTail) && n.text.isNotBlank() }?.let { return it.text }
+            // Only what is on screen: a closed drawer often stays laid out just past the edge.
+            val seen = { n: UiNode -> n.bounds.w > 0 && n.bounds.l >= root.bounds.l - 2 && n.bounds.r <= root.bounds.r + 2 }
+            root.all().firstOrNull { n -> TITLE_ID.containsMatchIn(n.resTail) && n.text.isNotBlank() && seen(n) }?.let { return it.text }
             // A toolbar or action bar whose title is an unnamed text inside it.
             root.all().filter { TITLE_ID.containsMatchIn(it.resTail) && it.text.isBlank() && it.bounds.t < h * 0.25 }
                 .firstNotNullOfOrNull { bar -> bar.all().firstOrNull { !it.clickable && it.text.trim().length in 2..40 && !NUMBERS.matches(it.text) }?.text }
                 ?.let { return it }
             return root.all().filter { n ->
-                n.text.length in 2..32 && n.bounds.t < h * 0.25 && (n.bounds.t > h * 0.03 || n.bounds.h >= h * 0.03) && n.bounds.h < h * 0.1 && !n.clickable && !NUMBERS.matches(n.text)
+                n.text.length in 2..32 && seen(n) && n.bounds.t < h * 0.25 && (n.bounds.t > h * 0.03 || n.bounds.h >= h * 0.03) && n.bounds.h < h * 0.1 && !n.clickable && !NUMBERS.matches(n.text)
             }.maxByOrNull { it.bounds.h }?.text
         }
 

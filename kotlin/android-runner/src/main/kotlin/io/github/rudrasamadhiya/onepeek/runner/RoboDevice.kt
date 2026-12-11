@@ -91,9 +91,12 @@ class RoboDevice : Device {
     }
 
     private fun layOut() {
-        val c = compose ?: return
+        val c = compose
         fun walk(v: View) {
-            if (c.isComposeRoot(v)) c.layOut(v)
+            if (c != null && c.isComposeRoot(v)) c.layOut(v)
+            // Scroll animations (a pager sliding to its next page, a smooth scroll) move on only while the
+            // screen is drawn, which nothing does here: step them the way drawing would.
+            v.computeScroll()
             if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         runCatching { (listOfNotNull(top?.window?.decorView) + above()).forEach(::walk) }
@@ -137,7 +140,9 @@ class RoboDevice : Device {
             ?: throw IllegalStateException("${app.packageName} has no launcher activity in its manifest.")
         @Suppress("UNCHECKED_CAST")
         val cls = Class.forName(intent.component!!.className) as Class<Activity>
-        stack += Robolectric.buildActivity(cls, intent).setup()
+        // An app that crashes while starting fails this attempt (its screen can't be reached), not the whole run.
+        runCatching { stack += Robolectric.buildActivity(cls, intent).setup() }
+            .onFailure { debugNote(it); System.err.println("onepeek: the app crashed while starting: $it") }
         idle(800)
     }
 

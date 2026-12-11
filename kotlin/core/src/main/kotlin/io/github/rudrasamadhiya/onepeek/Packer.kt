@@ -14,6 +14,40 @@ import javax.imageio.ImageWriteParam
 object Packer {
     class Summary(val file: File, val bytes: Long, val screens: Int, val connections: Int)
 
+    /** Paths of the computer that ran the app, written as the phone would show them. */
+    internal fun hidePaths(json: String, paths: List<Pair<String, String>>): String {
+        var j = json
+        for ((from, to) in paths.sortedByDescending { it.first.length }) {
+            if (from.length < 3) continue
+            for (f in setOf(from, from.replace('\\', '/'))) {
+                val esc = Json.write(f).trim('"')
+                // The whole path, or the start of it where the app cut a long text short.
+                val sb = StringBuilder()
+                var i = 0
+                val anchor = esc.take(minOf(esc.length, 8))
+                while (true) {
+                    val at = j.indexOf(anchor, i)
+                    if (at < 0) { sb.append(j, i, j.length); break }
+                    var k = 0
+                    while (k < esc.length && at + k < j.length && j[at + k] == esc[k]) k++
+                    val cut = k >= minOf(esc.length, 8) && at + k < j.length && j[at + k] == '"'
+                    if (k == esc.length || cut) { sb.append(j, i, at).append(to); i = at + k }
+                    else { sb.append(j, i, at + 1); i = at + 1 }
+                }
+                j = sb.toString()
+            }
+        }
+        // The middle or end of a path, on a line of its own where a long one wrapped: any run of text with
+        // two folder names in a row from one of these paths.
+        val chains = paths.map { (from, to) -> from.split('\\', '/').filter { it.isNotEmpty() }.zipWithNext().map { (a, b) -> "$a/$b" }.toSet() to to }
+        return Regex("""[^\s"]*(?:\\\\|/)[^\s"]*""").replace(j) { m ->
+            if (m.value.length > 400) return@replace m.value // picture data, not a path
+            val segs = m.value.split("\\\\", "/").filter { it.isNotEmpty() }
+            val pairs = segs.zipWithNext().map { (a, b) -> "$a/$b" }
+            chains.firstOrNull { (set, _) -> pairs.any { it in set } }?.second ?: m.value
+        }
+    }
+
     fun pack(r: CrawlResult, out: File, accent: String = "#6d5cff", imageWidth: Int = 720): Summary {
         val screens = r.screens
         val blobs = StringBuilder()
@@ -71,7 +105,7 @@ object Packer {
             .replace("%%ACCENT%%", accent.filter { it.isLetterOrDigit() || it == '#' })
             .replace("%%COUNT%%", screens.size.toString())
             .replace("%%CSS%%", template("shell.css"))
-            .replace("%%MANIFEST%%", Json.write(manifest).replace("<", "\\u003c"))
+            .replace("%%MANIFEST%%", hidePaths(Json.write(manifest), r.app.hostPaths).replace("<", "\\u003c"))
             .replace("%%GRAPH3D%%", template("graph3d.js"))
             .replace("%%SNAPJS%%", template("snap.js"))
             .replace("%%BLOBS%%", blobs.toString())
