@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 
 /** Jetpack Compose screens, read from their semantics tree. Only loaded when the app uses Compose. */
 internal class ComposeTree private constructor() {
@@ -24,9 +25,24 @@ internal class ComposeTree private constructor() {
 
     fun isComposeRoot(v: View) = v is ViewRootForTest
 
-    fun dump(v: View, pkg: String, sb: StringBuilder) = node((v as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode, pkg, sb, root = true)
+    /**
+     * Compose lays out what changed when the view is drawn or touched. Nothing draws here, so an animation
+     * (a drawer sliding in) would stop at its first frame: lay it out by hand, as Compose's own tests do.
+     */
+    fun layOut(v: View) {
+        val m = layoutCall ?: return
+        runCatching { if (m.parameterCount == 0) m.invoke(v) else m.invoke(v, true) }.onFailure(::debugNote)
+    }
 
-    private fun node(n: SemanticsNode, pkg: String, sb: StringBuilder, root: Boolean = false) {
+    private val layoutCall: java.lang.reflect.Method? by lazy {
+        val c = runCatching { Class.forName("androidx.compose.ui.platform.AndroidComposeView") }.getOrNull()
+        c?.methods?.firstOrNull { it.name == "measureAndLayoutForTest" && it.parameterCount == 0 }
+            ?: c?.methods?.firstOrNull { it.name == "measureAndLayout" && it.parameterCount == 1 && it.parameterTypes[0] == Boolean::class.javaPrimitiveType }
+    }
+
+    fun dump(v: View, pkg: String, sb: StringBuilder, ox: Int = 0, oy: Int = 0) = node((v as ViewRootForTest).semanticsOwner.unmergedRootSemanticsNode, pkg, sb, ox, oy, root = true)
+
+    private fun node(n: SemanticsNode, pkg: String, sb: StringBuilder, ox: Int, oy: Int, root: Boolean = false) {
         val c = n.config
         if (!root) {
             val r = n.boundsInWindow
@@ -53,10 +69,10 @@ internal class ComposeTree private constructor() {
                 checkable = c.contains(SemanticsProperties.ToggleableState),
                 checked = c.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On,
                 password = c.contains(SemanticsProperties.Password),
-                bounds = "[${r.left.toInt()},${r.top.toInt()}][${r.right.toInt()},${r.bottom.toInt()}]",
+                bounds = "[${r.left.toInt() + ox},${r.top.toInt() + oy}][${r.right.toInt() + ox},${r.bottom.toInt() + oy}]",
             ))
         }
-        n.children.forEach { node(it, pkg, sb) }
+        n.children.forEach { node(it, pkg, sb, ox, oy) }
         if (!root) sb.append("</node>")
     }
 
@@ -97,7 +113,17 @@ internal class ComposeTree private constructor() {
      * shapes) become boxes, text becomes lines of real text in its own style, and icons, images and
      * drawings become images cut from the rendered window.
      */
+    /** Where the Compose view being read sits in its window. */
+    private var rootAt = androidx.compose.ui.geometry.Offset.Zero
+
+    /**
+     * Window pixels of [c]. Not Compose's positionInWindow: inside a popup it also takes off where Compose
+     * thinks the popup window is, and here nothing has placed that window yet.
+     */
+    private fun inWindow(c: androidx.compose.ui.layout.LayoutCoordinates) = c.positionInRoot() + rootAt
+
     fun layers(v: View, s: Scene, inside: Boolean) {
+        rootAt = IntArray(2).also { v.getLocationInWindow(it) }.let { androidx.compose.ui.geometry.Offset(it[0].toFloat(), it[1].toFloat()) }
         val owner = v as ViewRootForTest
         val semantics = java.util.IdentityHashMap<Any, SemanticsNode>()
         walk(owner.semanticsOwner.unmergedRootSemanticsNode).forEach { semantics[it.layoutInfo] = it }
@@ -127,7 +153,7 @@ internal class ComposeTree private constructor() {
             val name = el.javaClass.simpleName
             val c = mi.coordinates
             if (!c.isAttached) continue
-            val p = c.positionInWindow()
+            val p = inWindow(c)
             val win = io.github.rudrasamadhiya.onepeek.Rect(p.x.toInt(), p.y.toInt(), (p.x + c.size.width).toInt(), (p.y + c.size.height).toInt())
             when {
                 name.contains("Shadow") || name == "GraphicsLayerElement" || name.contains("GraphicsLayerModifier") -> {
@@ -153,7 +179,7 @@ internal class ComposeTree private constructor() {
                 name.contains("Text") && name.endsWith("Element") -> semantics[n]?.let { text(it, s) }
                 // A text field draws its text itself, in a drawing node where its text area is: write it there.
                 leaf && field != null && !name.contains("Painter") && (name.contains("Draw") || name.contains("Canvas")) -> {
-                    if (!field.config.getOrNull(SemanticsProperties.EditableText)?.text.isNullOrEmpty() && written.add(field.id)) text(field, s, c.positionInWindow())
+                    if (!field.config.getOrNull(SemanticsProperties.EditableText)?.text.isNullOrEmpty() && written.add(field.id)) text(field, s, inWindow(c))
                 }
                 leaf && (name.contains("Painter") || field == null && ( name.contains("DrawBehind") || name.contains("DrawWithCache") ||
                     name.contains("DrawWithContent") || name.contains("Canvas"))) -> {
@@ -173,7 +199,7 @@ internal class ComposeTree private constructor() {
         val r = results.firstOrNull() ?: return
         val st = r.layoutInput.style
         val d = r.layoutInput.density
-        val origin = at ?: n.layoutInfo.coordinates.positionInWindow()
+        val origin = at ?: inWindow(n.layoutInfo.coordinates)
         val size = with(d) { if (st.fontSize.isSpecified) st.fontSize.toPx() else 14.sp.toPx() }
         val spacing = when {
             st.letterSpacing.isUnspecified -> 0f
@@ -187,9 +213,15 @@ internal class ComposeTree private constructor() {
             if (r.isLineEllipsized(i)) line += "…"
             line = line.trimEnd('\n', '\r')
             if (line.isBlank()) continue
+            // Centred or end-aligned text is aligned within the width it was laid out at, which can be wider
+            // than the text's own box (a box that hugs its text): align it within the box instead.
+            val lw = maxOf(r.getLineRight(i) - r.getLineLeft(i), 1f)
+            val laid = r.multiParagraph.width
+            val box = r.size.width.toFloat()
+            val left = if (laid > box + 1f && laid > lw) r.getLineLeft(i) * (box - lw).coerceAtLeast(0f) / (laid - lw) else r.getLineLeft(i)
             val win = io.github.rudrasamadhiya.onepeek.Rect(
-                (origin.x + r.getLineLeft(i)).toInt(), (origin.y + r.getLineTop(i)).toInt(),
-                (origin.x + maxOf(r.getLineRight(i), r.getLineLeft(i) + 1)).toInt(), (origin.y + r.getLineBottom(i)).toInt())
+                (origin.x + left).toInt(), (origin.y + r.getLineTop(i)).toInt(),
+                (origin.x + left + lw).toInt(), (origin.y + r.getLineBottom(i)).toInt())
             val at = s.place(win) ?: continue
             val color = if (st.color.isSpecified) st.color.toArgb() else inkOf(s.bmp, win)
             s.out += io.github.rudrasamadhiya.onepeek.Layer("text", at, s.tall, text = line, size = size, color = color,
@@ -245,17 +277,36 @@ internal class ComposeTree private constructor() {
     }
 
     /** A layout node's children in drawing order (the API is internal to Compose, so found by name). */
-    private val kidsMethod = HashMap<Class<*>, java.lang.reflect.Method?>()
+    private val kidsMethod = HashMap<Class<*>, Pair<java.lang.reflect.Method?, java.lang.reflect.Method?>>()
     private fun children(n: Any): List<Any> {
-        val m = kidsMethod.getOrPut(n.javaClass) {
+        // Drawing order (z-sorted) when Compose has it; its plain list of children otherwise. The z-sorted
+        // list is only refreshed when something draws, so it can be empty while the children are there.
+        val (z, plain) = kidsMethod.getOrPut(n.javaClass) {
             n.javaClass.methods.filter { it.parameterCount == 0 }.let { ms ->
-                ms.firstOrNull { it.name.startsWith("getZSortedChildren") } ?: ms.firstOrNull { it.name.startsWith("getChildren") && List::class.java.isAssignableFrom(it.returnType) }
+                ms.firstOrNull { it.name.startsWith("getZSortedChildren") } to ms.firstOrNull { it.name.startsWith("getChildren") && List::class.java.isAssignableFrom(it.returnType) }
             }
-        } ?: return emptyList()
-        val r = runCatching { m.invoke(n) }.getOrNull() ?: return emptyList()
-        @Suppress("UNCHECKED_CAST")
-        return (r as? List<Any>) ?: runCatching { r.javaClass.getMethod("asMutableList").invoke(r) as List<Any> }.getOrDefault(emptyList())
+        }
+        fun read(m: java.lang.reflect.Method?): List<Any> {
+            val r = m?.let { runCatching { it.invoke(n) }.getOrNull() } ?: return emptyList()
+            @Suppress("UNCHECKED_CAST")
+            return (r as? List<Any>) ?: runCatching { r.javaClass.getMethod("asMutableList").invoke(r) as List<Any> }.getOrDefault(emptyList())
+        }
+        val all = read(plain)
+        val sorted = read(z)
+        return if (sorted.size == all.size || all.isEmpty()) sorted else all
     }
+
+    /** Where a Compose popup goes, by its own rules, given what it's anchored to. Null if it can't say. */
+    fun popupPosition(popup: View, anchor: io.github.rudrasamadhiya.onepeek.Rect, screenW: Int, screenH: Int): IntArray? = runCatching {
+        val provider = field(popup, "positionProvider") as? androidx.compose.ui.window.PopupPositionProvider ?: return null
+        val p = provider.calculatePosition(
+            androidx.compose.ui.unit.IntRect(anchor.l, anchor.t, anchor.r, anchor.b),
+            androidx.compose.ui.unit.IntSize(screenW, screenH),
+            androidx.compose.ui.unit.LayoutDirection.Ltr,
+            androidx.compose.ui.unit.IntSize(popup.width, popup.height),
+        )
+        intArrayOf(p.x, p.y)
+    }.onFailure(::debugNote).getOrNull()
 
     private fun roots(v: View): List<ViewRootForTest> = when (v) {
         is ViewRootForTest -> listOf(v)

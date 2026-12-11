@@ -84,12 +84,15 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         // Fill the form first: buttons like "Continue" are often disabled until the fields have text.
         val here = settle()?.let { fillInputs(it); settle() ?: it } ?: return
         val targets = tapTargets(here).take(o.maxTapsPerScreen)
+        var moved = false
         for ((i, t) in targets.withIndex()) {
             if (timeUp() || screens.size >= o.maxScreens) return
-            if (i > 0 && !ensureAt(s)) { warnings += "Lost the way back to \"${s.name}\" after ${i} taps."; return }
+            if (i > 0 && !ensureAt(s, trustHere = !moved)) { warnings += "Lost the way back to \"${s.name}\" after ${i} taps."; return }
+            moved = false
             val now = settle() ?: continue
             fillInputs(now)
-            val node = find(settle() ?: now, t) ?: continue
+            val before = settle() ?: now
+            val node = find(before, t) ?: continue
             d.tap(node.bounds.cx, node.bounds.cy)
             d.pause(500)
             val after = settle() ?: continue
@@ -100,7 +103,12 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
                 d.back(); d.pause(600)
                 continue
             }
-            val known = identify(after)
+            var known = identify(after)
+            // A drawer, a bottom sheet or an expanded section: the screen is still there, with new buttons on it.
+            if (known?.id == s.id && (actions(after) - actions(before)).size >= 2) known = null
+            if (System.getProperty("onepeek.debugDir") != null) o.log("    tap '${t.label}' on ${s.name} @${node.bounds} -> ${known?.name ?: "NEW"} gained=${actions(after) - actions(before)} windows=${after.children.size}/${after.cls}")
+            // Looks like the same screen, but something opened or moved (a drawer still sliding in): start the next tap afresh.
+            moved = actions(after) != actions(before)
             if (known?.id == s.id) continue // nothing changed: a toggle, a field, a no-op
             val target = known ?: capture(after, s.path + t).also { queue += it; o.log("+ ${it.name}  (${label} on ${s.name})") }
             if (s.spots.none { it.to == target.id && it.label == label }) s.spots += Spot(t.bounds, label, to = target.id)
@@ -108,8 +116,8 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
     }
 
     /** Get the phone to screen [s]: it may be there already, one Back away, or a replay from launch. */
-    private fun ensureAt(s: Screen): Boolean {
-        settle()?.let { if (identify(it)?.id == s.id) return true }
+    private fun ensureAt(s: Screen, trustHere: Boolean = true): Boolean {
+        if (trustHere) settle()?.let { if (identify(it)?.id == s.id) return true }
         d.back(); d.pause(500)
         settle()?.let { if (it.pkg == o.pkg && identify(it)?.id == s.id) return true }
         d.stop(o.pkg); d.launch(o.pkg); d.pause(1500)
@@ -173,9 +181,18 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         return screens.mapNotNull { s -> score(s.signature, now)?.let { s to it } }.maxByOrNull { it.second }?.first
     }
 
+    private fun actions(root: UiNode): Set<String> =
+        root.all().filter { it.clickable && it.enabled && it.pkg == o.pkg && onScreen(root, it) }.map { it.label() }.filter { it.isNotBlank() }.toSet()
+
     private fun tapTargets(root: UiNode): List<Locator> {
         val screen = root.bounds
-        val nodes = root.all().filter { n ->
+        // With a dialog or menu open, its buttons are what there is to try: a tap outside it only closes it.
+        val scope = if (root.cls == "window") root.children.lastOrNull { it.pkg == o.pkg } ?: root else root
+        // A drawer or sheet over the screen has a shade under it that covers the whole screen: what's
+        // under the shade can't be tapped, so only what's drawn after it counts.
+        val all = scope.all().toList()
+        val shade = all.indexOfLast { it.clickable && it.bounds.area >= screen.area * 0.9 && it !== scope }
+        val nodes = all.drop(shade + 1).filter { n ->
             n.clickable && n.enabled && !n.editable && n.pkg == o.pkg && n.bounds.area > 0 &&
                 screen.contains(n.bounds) && n.bounds.area < screen.area * 0.6
         }.toList()
@@ -215,15 +232,19 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
     // ── naming and grouping ───────────────────────────────────────────────
     /** The screen's title; failing that, what the button that led here says; failing that, its activity's name. */
     private fun nameOf(root: UiNode, act: String, path: List<Locator>): String {
-        titleOf(root)?.let { return clean(it) }
+        // A dialog or menu over a screen: it has the screen's title under it, so name it after its button.
+        val over = root.cls == "window" && root.children.count { it.pkg == root.pkg } > 1
+        if (over) path.lastOrNull()?.let { labelName(it.label) }?.let { return clean(it) }
+        // The same title as a screen already found (a drawer open over it, a sheet): name it after its button.
+        titleOf(root)?.let { t -> val c = clean(t); if (screens.none { it.name == c }) return c else path.lastOrNull()?.let { labelName(it.label) }?.let { return clean(it) }; return c }
         if (path.isEmpty() && o.name.isNotBlank()) return clean(o.name)
         path.lastOrNull()?.let { labelName(it.label) }?.let { return clean(it) }
         val a = act.substringAfterLast('.').removeSuffix("Activity").removeSuffix("Fragment")
         return a.replace(Regex("([a-z])([A-Z])"), "$1 $2").ifBlank { "Screen" }
     }
     private fun labelName(label: String): String? {
-        val t = label.replace(Regex("""[Tt]ab \d+ of \d+"""), "")
-            .replace(Regex("""[${'$'}₹€£¥]\s?[\d.,]+|\d+%\s*off|\d[\d.,]*"""), " ")
+        val t = label.replace(Regex("""\b[Tt]ab \d+ of \d+\b"""), "").replace(Regex("""^(?i)(open|show|view|go to)\s+(?=\S)"""), "")
+            .replace(Regex("""[${'$'}₹€£¥]\s?[\d.,]+|\d+%\s*off|\b\d[\d.,]*\b"""), " ")
             .replace(Regex("""\s+"""), " ").trim()
         if (t.length < 2) return null
         val words = t.split(' ')
@@ -256,7 +277,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
     }
 
     /** What identifies a screen: its activity, its title, and how many of each kind of element it has. */
-    data class Sig(val activity: String, val title: String, val struct: Set<String>, val texts: Set<String>)
+    data class Sig(val activity: String, val title: String, val struct: Set<String>, val texts: Set<String>, val windows: Int = 1)
 
     companion object {
         private val TITLE_ID = Regex("(?i)(toolbar|title|action_bar|app_bar|header)")
@@ -272,7 +293,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
                 .firstNotNullOfOrNull { bar -> bar.all().firstOrNull { !it.clickable && it.text.trim().length in 2..40 && !NUMBERS.matches(it.text) }?.text }
                 ?.let { return it }
             return root.all().filter { n ->
-                n.text.length in 2..32 && n.bounds.t < h * 0.25 && (n.bounds.t > h * 0.03 || n.bounds.h >= h * 0.03) && !n.clickable && !NUMBERS.matches(n.text)
+                n.text.length in 2..32 && n.bounds.t < h * 0.25 && (n.bounds.t > h * 0.03 || n.bounds.h >= h * 0.03) && n.bounds.h < h * 0.1 && !n.clickable && !NUMBERS.matches(n.text)
             }.maxByOrNull { it.bounds.h }?.text
         }
 
@@ -281,7 +302,12 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
             val counts = HashMap<String, Int>()
             val struct = HashSet<String>()
             val texts = HashSet<String>()
-            for (n in root.all()) {
+            // With a dialog or menu open, it's what's shown: two menus over the same screen are two screens.
+            val apps = if (root.cls == "window") root.children.filter { it.pkg == root.pkg } else emptyList()
+            val shown = if (apps.size > 1) apps.last() else root
+            for (n in shown.all()) {
+                // What's off screen (a closed drawer, the next page of a pager) isn't part of what's shown.
+                if (n !== root && !onScreen(root, n)) continue
                 val k = n.cls.substringAfterLast('.') + "|" + n.resTail
                 val i = (counts[k] ?: 0) + 1; counts[k] = i
                 struct += "$k#$i"
@@ -289,7 +315,15 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
                 val t = if (n.clickable) n.label() else n.text.ifBlank { n.desc }.trim()
                 if (t.isNotEmpty() && t.length <= 40 && (n.clickable || n.bounds.t < h * 0.2 || n.bounds.t > h * 0.85)) texts += norm(t)
             }
-            return Sig(activity.substringAfter('/'), titleOf(root)?.let(::norm) ?: "", struct, texts)
+            // A dialog or menu open over the screen is another window: that's a different screen.
+            val windows = if (root.cls == "window") root.children.count { it.pkg == root.pkg }.coerceAtLeast(1) else 1
+            return Sig(activity.substringAfter('/'), titleOf(root)?.let(::norm) ?: "", struct, texts, windows)
+        }
+
+        /** The middle of [n] is on the screen. */
+        fun onScreen(root: UiNode, n: UiNode): Boolean {
+            val b = n.bounds; val r = root.bounds
+            return b.w > 0 && b.h > 0 && b.cx >= r.l && b.cx < r.r && b.cy >= r.t && b.cy < r.b
         }
 
         private fun norm(t: String) = t.lowercase().replace(Regex("\\d+"), "#").replace(Regex("\\s+"), " ")
@@ -297,6 +331,7 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         /** How alike two screens are (higher is closer), or null if they are different screens. */
         fun score(a: Sig, b: Sig): Double? {
             if (a.activity.isNotEmpty() && b.activity.isNotEmpty() && a.activity != b.activity) return null
+            if (a.windows != b.windows) return null
             val st = jaccard(a.struct, b.struct)
             val tx = jaccard(a.texts - a.title - b.title, b.texts - a.title - b.title)
             // Different titles: only the same screen showing other content (one product vs another),

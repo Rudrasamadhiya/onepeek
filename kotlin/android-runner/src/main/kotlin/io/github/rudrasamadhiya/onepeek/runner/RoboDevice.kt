@@ -50,6 +50,7 @@ class RoboDevice : Device {
         while (left > 0) {
             val step = minOf(left, 50L)
             pump(step)
+            layOut()
             Thread.sleep(15)
             left -= step
         }
@@ -85,6 +86,15 @@ class RoboDevice : Device {
             looper.runOneTask()
         }
         if (SystemClock.uptimeMillis() < target) org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(target - SystemClock.uptimeMillis()))
+    }
+
+    private fun layOut() {
+        val c = compose ?: return
+        fun walk(v: View) {
+            if (c.isComposeRoot(v)) c.layOut(v)
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        runCatching { (listOfNotNull(top?.window?.decorView) + above()).forEach(::walk) }
     }
 
     /** Is any of the usual background worker threads running right now (not parked waiting for work)? */
@@ -145,6 +155,18 @@ class RoboDevice : Device {
 
     override fun back() {
         if (outside != null) { outside = null; return }
+        // A dialog, menu or popup closes first, as Back does on a phone.
+        above().lastOrNull()?.let { w ->
+            val t = SystemClock.uptimeMillis()
+            w.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK, 0))
+            w.dispatchKeyEvent(android.view.KeyEvent(t, t + 20, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK, 0))
+            idle(500)
+            if (w !in above()) return
+            // Some popups only close on a touch outside them.
+            touch(w, -10f, -10f)
+            idle(300)
+            if (w !in above()) return
+        }
         @Suppress("DEPRECATION")
         top?.onBackPressed()
         idle(500)
@@ -155,30 +177,46 @@ class RoboDevice : Device {
     override fun keyboardShown() = false
 
     override fun tap(x: Int, y: Int) {
-        val root = top?.window?.decorView ?: return
+        val base = top?.window?.decorView ?: return
         lastTap = x to y
-        val t = SystemClock.uptimeMillis()
-        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat(), 0)
-        root.dispatchTouchEvent(down)
-        idle(50)
-        val up = MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, x.toFloat(), y.toFloat(), 0)
-        root.dispatchTouchEvent(up)
-        down.recycle(); up.recycle()
+        // The topmost window under the finger; with a dialog or menu open, a tap outside goes to it (and closes it).
+        val ups = above()
+        val w = ups.lastOrNull { v -> val p = screenPos(v); x >= p[0] && y >= p[1] && x < p[0] + v.width && y < p[1] + v.height } ?: ups.lastOrNull() ?: base
+        val p = screenPos(w)
+        touch(w, (x - p[0]).toFloat(), (y - p[1]).toFloat())
         idle(100)
     }
 
+    private fun touch(w: View, x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
+        w.dispatchTouchEvent(down)
+        idle(50)
+        val up = MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, x, y, 0)
+        w.dispatchTouchEvent(up)
+        down.recycle(); up.recycle()
+    }
+
     override fun type(text: String) {
-        val root = top?.window?.decorView ?: return
-        (root.findFocus() as? EditText)?.let { it.setText(text); idle(100); return }
-        val (x, y) = lastTap ?: return
-        if (compose?.setText(root, x, y, text) == true) idle(100)
+        val (x, y) = lastTap ?: (0 to 0)
+        for (w in above().reversed() + listOfNotNull(top?.window?.decorView)) {
+            (w.findFocus() as? EditText)?.let { it.setText(text); idle(100); return }
+            val p = screenPos(w)
+            if (compose?.setText(w, x - p[0], y - p[1], text) == true) { idle(100); return }
+        }
     }
 
     override fun screenshot(): ByteArray {
         repeat(20) { idle(100) } // let screen transitions and ripples finish
         val v = top?.window?.decorView ?: return ByteArray(0)
         val bmp = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(bmp))
+        val c = Canvas(bmp)
+        v.draw(c)
+        for (w in above()) {
+            dimOf(w).takeIf { it > 0f }?.let { c.drawColor(android.graphics.Color.argb((it * 255).toInt(), 0, 0, 0)) }
+            val p = screenPos(w)
+            c.save(); c.translate(p[0].toFloat(), p[1].toFloat()); w.draw(c); c.restore()
+        }
         return ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
@@ -194,6 +232,23 @@ class RoboDevice : Device {
         val w = decor.width; val h = decor.height
         if (w <= 0 || h <= 0) return null
         val normal = UiDump.parse(dump()) ?: return null
+        // A dialog or menu is open: the screen under it, its dimming, then the windows over it, all fixed.
+        val ups = above()
+        if (ups.isNotEmpty()) {
+            val base = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { decor.draw(Canvas(it)) }
+            val out = ArrayList<io.github.rudrasamadhiya.onepeek.Layer>()
+            runCatching {
+                Scene(base, false, 0, h, null, w).also { views.walk(decor, it, false); out += it.out }
+                for (win in ups) {
+                    val dim = dimOf(win)
+                    if (dim > 0f) out += io.github.rudrasamadhiya.onepeek.Layer("box", Rect(0, 0, w, h), false, bg = android.graphics.Color.argb((dim * 255).toInt(), 0, 0, 0))
+                    val p = screenPos(win)
+                    val bmp = Bitmap.createBitmap(win.width, win.height, Bitmap.Config.ARGB_8888).also { win.draw(Canvas(it)) }
+                    Scene(bmp, false, 0, h, null, w, p[0], p[1]).also { views.walk(win, it, false); out += it.out }
+                }
+            }.onFailure(::debugNote)
+            return Page(h, h, 0, null, Parts.of(normal, null, h, h, 0), out, -1)
+        }
         val shown = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { decor.draw(Canvas(it)) }
         val main = scrollAreas(decor).filter { it.first.w > w * 0.5 && it.first.h > h * 0.25 }.maxByOrNull { it.first.area }
         if (main == null) {
@@ -268,11 +323,72 @@ class RoboDevice : Device {
     }
 
     // ── the screen as uiautomator XML ──
+    /** Every window on screen, bottom to top (the activity, then dialogs, menus and popups over it). */
+    private fun windows(): List<View> = runCatching {
+        val g = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
+        val f = g.javaClass.getDeclaredField("mViews").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (f.get(g) as List<View>).toList()
+    }.getOrDefault(emptyList()).filter { it.isAttachedToWindow && it.isShown && it.width > 0 && it.height > 0 }
+
+    /** The windows over the current activity's: its dialogs, menus and popups. */
+    private fun above(): List<View> {
+        val decor = top?.window?.decorView ?: return emptyList()
+        val all = windows()
+        val i = all.indexOf(decor)
+        val others = stack.mapNotNull { runCatching { it.get().window.decorView }.getOrNull() }.toSet()
+        return all.drop(i + 1).filter { it !in others }
+    }
+
+    /** How much a window darkens what's under it (dialogs do), 0 to 1. */
+    private fun dimOf(w: View): Float {
+        val lp = w.layoutParams as? android.view.WindowManager.LayoutParams ?: return 0f
+        return if (lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) lp.dimAmount.coerceIn(0f, 1f) else 0f
+    }
+
+    /**
+     * Where a window sits on the screen. Robolectric doesn't move windows, so work it out as Android does:
+     * from the window's gravity and offsets; a Compose popup (a dropdown menu) from its anchor, which is
+     * the element just tapped, and its own position rules.
+     */
+    private val placed = java.util.WeakHashMap<View, IntArray>()
+    private fun screenPos(v: View): IntArray {
+        val decor = top?.window?.decorView
+        if (v === decor) return intArrayOf(0, 0)
+        placed[v]?.let { return it }
+        val sw = decor?.width ?: v.width; val sh = decor?.height ?: v.height
+        val lp = v.layoutParams as? android.view.WindowManager.LayoutParams ?: return IntArray(2).also { v.getLocationOnScreen(it) }
+        val pos = compose?.takeIf { v.javaClass.name.endsWith("PopupLayout") }?.let { c ->
+            val (x, y) = lastTap ?: (sw / 2 to sh / 2)
+            val anchor = decor?.let { UiDump.parse(dumpOf(it)) }?.all()
+                ?.filter { it.clickable && it.bounds.area > 0 && x >= it.bounds.l && x < it.bounds.r && y >= it.bounds.t && y < it.bounds.b }
+                ?.minByOrNull { it.bounds.area }?.bounds ?: Rect(x, y, x + 1, y + 1)
+            c.popupPosition(v, anchor, sw, sh)
+        } ?: run {
+            val out = android.graphics.Rect()
+            val g = android.view.Gravity.getAbsoluteGravity(lp.gravity, View.LAYOUT_DIRECTION_LTR)
+            android.view.Gravity.apply(g, v.width, v.height, android.graphics.Rect(0, 0, sw, sh), lp.x, lp.y, out)
+            intArrayOf(out.left, out.top)
+        }
+        placed[v] = pos
+        return pos
+    }
+
+    /** One window's elements, as XML (for finding what was tapped). */
+    private fun dumpOf(w: View): String {
+        val sb = StringBuilder("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">")
+        view(w, sb, 0, 0)
+        return sb.append("</hierarchy>").toString()
+    }
+
     override fun dump(): String {
         val sb = StringBuilder("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">")
         val o = outside
         if (o != null) sb.append(Xml.node(cls = "android.widget.FrameLayout", pkg = o, bounds = "[0,0][1080,1920]", text = "outside")).append("</node>")
-        else top?.window?.decorView?.let { view(it, sb) }
+        else top?.window?.decorView?.let { decor ->
+            view(decor, sb, 0, 0)
+            for (w in above()) { val p = screenPos(w); view(w, sb, p[0], p[1]) }
+        }
         val xml = sb.append("</hierarchy>").toString()
         debugDir?.let { dir -> java.io.File(dir, "dump-${"%04d".format(++dumps)}.xml").writeText(xml) }
         return xml
@@ -282,9 +398,9 @@ class RoboDevice : Device {
     private val debugDir = System.getProperty("onepeek.debugDir")?.let { java.io.File(it).apply { mkdirs() } }
     private var dumps = 0
 
-    private fun view(v: View, sb: StringBuilder) {
+    private fun view(v: View, sb: StringBuilder, ox: Int, oy: Int) {
         if (!v.isShown) return
-        val loc = IntArray(2).also { v.getLocationInWindow(it) }
+        val loc = IntArray(2).also { v.getLocationInWindow(it); it[0] += ox; it[1] += oy }
         val res = if (v.id != View.NO_ID) runCatching { v.resources.getResourceName(v.id) }.getOrDefault("") else ""
         val tv = v as? TextView
         sb.append(Xml.node(
@@ -295,8 +411,8 @@ class RoboDevice : Device {
             password = tv != null && tv.transformationMethod is PasswordTransformationMethod,
             bounds = "[${loc[0]},${loc[1]}][${loc[0] + v.width},${loc[1] + v.height}]",
         ))
-        if (compose?.isComposeRoot(v) == true) compose.dump(v, app.packageName, sb)
-        else if (v is ViewGroup) for (i in 0 until v.childCount) view(v.getChildAt(i), sb)
+        if (compose?.isComposeRoot(v) == true) compose.dump(v, app.packageName, sb, ox, oy)
+        else if (v is ViewGroup) for (i in 0 until v.childCount) view(v.getChildAt(i), sb, ox, oy)
         sb.append("</node>")
     }
 }

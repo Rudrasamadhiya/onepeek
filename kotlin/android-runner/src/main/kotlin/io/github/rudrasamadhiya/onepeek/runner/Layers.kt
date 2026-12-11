@@ -19,14 +19,17 @@ import io.github.rudrasamadhiya.onepeek.Rect
  * keeps everything outside the scrolling area and notes where that area sits; in the tall pass it keeps
  * only what's inside the scrolling area, moved into content pixels (from [top], down to [limit]).
  */
-internal class Scene(val bmp: Bitmap, val tall: Boolean, val top: Int, val limit: Int, val scroller: Any?, val width: Int) {
+internal class Scene(val bmp: Bitmap, val tall: Boolean, val top: Int, val limit: Int, val scroller: Any?, val width: Int,
+                     /** Where this window sits on the screen (dialogs and menus aren't at 0,0). */
+                     val ox: Int = 0, val oy: Int = 0) {
     val out = ArrayList<Layer>()
     var scrollAt = -1
 
     fun keep(inside: Boolean) = if (tall) inside else !inside
 
     /** Window pixels to where the layer goes, or null when it's off the page. */
-    fun place(r: Rect): Rect? {
+    fun place(w: Rect): Rect? {
+        val r = if (ox == 0 && oy == 0) w else Rect(w.l + ox, w.t + oy, w.r + ox, w.b + oy)
         if (r.r <= 0 || r.l >= width || r.w <= 0 || r.h <= 0) return null
         if (!tall) return r
         val m = Rect(r.l, r.t - top, r.r, r.b - top)
@@ -38,6 +41,8 @@ internal class Scene(val bmp: Bitmap, val tall: Boolean, val top: Int, val limit
 internal class ViewLayers(private val compose: ComposeTree?) {
     fun walk(v: View, s: Scene, inside: Boolean) {
         if (!v.isShown || v.alpha <= 0.01f || v.width <= 0 || v.height <= 0) return
+        // Compose draws touch ripples with helper views; a ripple is a moment, not part of the screen.
+        if (v.javaClass.name.let { it.contains("RippleHostView") || it.contains("RippleContainer") }) return
         if (compose?.isComposeRoot(v) == true) { compose.layers(v, s, inside); return }
         if (s.keep(inside)) runCatching { own(v, s) }.onFailure(::debugNote)
         if (v === s.scroller && !s.tall) { s.scrollAt = s.out.size; return }
