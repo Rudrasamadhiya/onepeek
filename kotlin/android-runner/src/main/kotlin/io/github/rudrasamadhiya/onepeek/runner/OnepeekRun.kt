@@ -23,6 +23,10 @@ class OnepeekRun {
     private fun prop(k: String) = System.getProperty("onepeek.$k")?.takeIf { it.isNotBlank() }
 
     @Test fun crawl() {
+        // The app runs here on a JVM, whose default user agent ("Java/17") some image hosts refuse. On a
+        // phone the same requests go out as Android's; send that, so the app's pictures load as they do there.
+        if (System.getProperty("http.agent").isNullOrBlank() || System.getProperty("http.agent").startsWith("Java"))
+            System.setProperty("http.agent", "Dalvik/2.1.0 (Linux; U; Android 14)")
         // -Ponepeek.debugDir: the app's own log too (why an image or a screen didn't load).
         if (prop("debugDir") != null) org.robolectric.shadows.ShadowLog.stream = System.err
         val app = RuntimeEnvironment.getApplication()

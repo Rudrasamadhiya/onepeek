@@ -193,6 +193,27 @@ class RoboDevice : Device {
         idle(100)
     }
 
+    override fun drag(x1: Int, y1: Int, x2: Int, y2: Int): Boolean {
+        val base = top?.window?.decorView ?: return false
+        val ups = above()
+        val w = ups.lastOrNull { v -> val p = screenPos(v); x1 >= p[0] && y1 >= p[1] && x1 < p[0] + v.width && y1 < p[1] + v.height } ?: ups.lastOrNull() ?: base
+        val p = screenPos(w)
+        val t = SystemClock.uptimeMillis()
+        fun ev(action: Int, at: Long, x: Float, y: Float) = MotionEvent.obtain(t, at, action, x - p[0], y - p[1], 0).also { w.dispatchTouchEvent(it); it.recycle() }
+        ev(MotionEvent.ACTION_DOWN, t, x1.toFloat(), y1.toFloat())
+        idle(32)
+        // A finger moves in small steps; some views only follow after a long press or past a threshold.
+        val steps = 12
+        for (i in 1..steps) {
+            idle(24)
+            ev(MotionEvent.ACTION_MOVE, SystemClock.uptimeMillis(), x1 + (x2 - x1) * i / steps.toFloat(), y1 + (y2 - y1) * i / steps.toFloat())
+        }
+        idle(24)
+        ev(MotionEvent.ACTION_UP, SystemClock.uptimeMillis(), x2.toFloat(), y2.toFloat())
+        idle(300)
+        return true
+    }
+
     private fun touch(w: View, x: Float, y: Float) {
         val t = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)

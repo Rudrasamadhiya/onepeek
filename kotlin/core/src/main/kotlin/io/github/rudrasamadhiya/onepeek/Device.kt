@@ -11,6 +11,8 @@ interface Device {
     /** A PNG of the screen. */
     fun screenshot(): ByteArray
     fun tap(x: Int, y: Int)
+    /** Press at x1,y1, move to x2,y2 and let go. False when the device can't. */
+    fun drag(x1: Int, y1: Int, x2: Int, y2: Int): Boolean = false
     fun back()
     fun type(text: String)
     fun launch(pkg: String)
@@ -45,6 +47,7 @@ class AdbDevice(private val adb: String, val serial: String) : Device {
 
     override fun screenshot(): ByteArray = run("exec-out", "screencap", "-p")
     override fun tap(x: Int, y: Int) { run("shell", "input", "tap", "$x", "$y") }
+    override fun drag(x1: Int, y1: Int, x2: Int, y2: Int): Boolean { run("shell", "input", "swipe", "$x1", "$y1", "$x2", "$y2", "600"); return true }
     override fun back() { run("shell", "input", "keyevent", "4") }
     override fun type(text: String) { run("shell", "input", "text", escapeInput(text)) }
     override fun launch(pkg: String) { run("shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1") }

@@ -41,6 +41,8 @@ body.op-hints .op-spot{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent
 .op-txt{position:absolute;color:transparent;white-space:pre;overflow:hidden;line-height:1;font-family:Roboto,system-ui,sans-serif;cursor:text;z-index:1}
 .op-txt::selection{background:color-mix(in srgb,var(--accent) 35%,transparent);color:transparent}
 .op-over{position:absolute;inset:0;z-index:3}
+.op-press.op-drag-me{touch-action:none;cursor:grab}
+.op-press.op-drag-me:active{cursor:grabbing}
 .op-over-shade{position:absolute;inset:0;animation:op-fade .22s ease-out both}
 .op-over-body{position:absolute;inset:0;pointer-events:none}
 .op-over-body>*{pointer-events:auto}

@@ -53,6 +53,8 @@ class Screen(
     val path: List<Locator>,
     var kind: String = "stack",
 ) {
+    /** Buttons that can be dragged around the screen (a floating bubble), where they were. */
+    val drags = mutableListOf<Rect>()
     /** A menu, dialog, drawer or sheet: the id of the screen it opens over. */
     var over: String? = null
     val spots = mutableListOf<Spot>()
@@ -194,12 +196,44 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         // Opened over the screen it came from: the viewer shows it as a popup there, not as a page.
         if (from != null && overlay(tree)) s.over = from.over ?: from.id
         screens += s
+        if (s.over == null) runCatching { s.drags += draggables(tree, s) }
         return s
     }
 
     private fun identify(root: UiNode): Screen? {
         val now = sig(root, d.activity() ?: "")
         return screens.mapNotNull { s -> score(s.signature, now)?.let { s to it } }.maxByOrNull { it.second }?.first
+    }
+
+    /**
+     * Small floating buttons that follow the finger (a chat bubble, a movable + or mic button): each one is
+     * dragged once, and kept as draggable only if it really moved; then it's put back where it was.
+     */
+    private fun draggables(root: UiNode, s: Screen): List<Rect> {
+        val screen = root.bounds
+        // Inside a list a drag scrolls the list, which would look like the button moving.
+        val scrolling = root.all().filter { it.scrollable }.flatMap { it.all().toList() }.toSet()
+        val cands = root.all().filter {
+            it.clickable && it.enabled && !it.editable && it.pkg == o.pkg && it !in scrolling && onScreen(root, it) &&
+                it.bounds.w in 32..260 && it.bounds.h in 32..260 && it.bounds.w.toDouble() / it.bounds.h in 0.6..1.7 &&
+                it.bounds.t > screen.h * 0.15
+        }.take(3).toList()
+        val out = ArrayList<Rect>()
+        for (c in cands) {
+            val b = c.bounds
+            val tx = if (b.cx > screen.w / 2) b.cx - 160 else b.cx + 160
+            val ty = if (b.cy > screen.h / 2) b.cy - 160 else b.cy + 160
+            if (!d.drag(b.cx, b.cy, tx, ty)) break
+            val now = settle() ?: break
+            val moved = now.all().filter { it.clickable && it.cls == c.cls && it.label() == c.label() }
+                .minByOrNull { Math.abs(it.bounds.cx - tx) + Math.abs(it.bounds.cy - ty) }
+            if (moved != null && Math.abs(moved.bounds.cx - b.cx) + Math.abs(moved.bounds.cy - b.cy) > 60 &&
+                Math.abs(moved.bounds.cx - tx) + Math.abs(moved.bounds.cy - ty) < 140) {
+                out += b
+                d.drag(moved.bounds.cx, moved.bounds.cy, b.cx, b.cy); settle()
+            } else if (identify(now)?.id != s.id) break // the drag did something else: leave the rest
+        }
+        return out
     }
 
     /** A dialog or menu window, or a drawer or sheet with a shade under it covering the screen. */

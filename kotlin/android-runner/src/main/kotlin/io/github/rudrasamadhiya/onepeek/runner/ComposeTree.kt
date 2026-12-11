@@ -153,6 +153,7 @@ internal class ComposeTree private constructor() {
         val density = n.density
         var shadow = 0f
         val leaf = children(n).isEmpty()
+        var pictured = false
         for (mi in n.getModifierInfo()) {
             val el = mi.modifier
             val name = el.javaClass.simpleName
@@ -186,14 +187,29 @@ internal class ComposeTree private constructor() {
                 leaf && field != null && !name.contains("Painter") && (name.contains("Draw") || name.contains("Canvas")) -> {
                     if (!field.config.getOrNull(SemanticsProperties.EditableText)?.text.isNullOrEmpty() && written.add(field.id)) text(field, s, inWindow(c))
                 }
-                leaf && (name.contains("Painter") || field == null && ( name.contains("DrawBehind") || name.contains("DrawWithCache") ||
-                    name.contains("DrawWithContent") || name.contains("Canvas"))) -> {
+                // A picture: Compose's own Image, or an image loader's (Glide, Coil, Fresco…) drawing node.
+                leaf && !pictured && PICTURE.containsMatchIn(name) -> {
                     val at = s.place(win) ?: continue
-                    Look.crop(s.bmp, win, at, s.tall, s.out, picture = name.contains("Painter"))
+                    Look.crop(s.bmp, win, at, s.tall, s.out, picture = true)
+                    pictured = true
+                }
+                leaf && field == null && (name.contains("DrawBehind") || name.contains("DrawWithCache") ||
+                    name.contains("DrawWithContent") || name.contains("Canvas")) -> {
+                    val at = s.place(win) ?: continue
+                    Look.crop(s.bmp, win, at, s.tall, s.out, picture = false)
                 }
             }
         }
+        // Whatever draws it, an element the app marks as an image is a picture.
+        if (!pictured && leaf && semantics[n]?.config?.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Image) {
+            val c = n.coordinates
+            val p = inWindow(c)
+            val win = io.github.rudrasamadhiya.onepeek.Rect(p.x.toInt(), p.y.toInt(), (p.x + c.size.width).toInt(), (p.y + c.size.height).toInt())
+            s.place(win)?.let { Look.crop(s.bmp, win, it, s.tall, s.out, picture = true) }
+        }
     }
+
+    private val PICTURE = Regex("Painter|Glide|Coil|AsyncImage|Fresco|Image(Node)?Element")
 
     /** Each line of a text, where Compose put it, in its size, colour and weight. */
     private val written = HashSet<Int>()

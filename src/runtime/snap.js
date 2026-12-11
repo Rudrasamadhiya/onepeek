@@ -223,6 +223,8 @@
           flash(sp ? 'This button stays on this screen.' : 'onepeek didn\'t open this one while exploring.');
         });
         place(btn, p);
+        // A button the app lets you drag around (onepeek moved it while exploring): it follows the finger here too.
+        if (s.drag && s.drag.some(function (r) { return Math.abs(r[0] - p.x) < 6 && Math.abs(r[1] - p.y) < 6; })) draggable(btn, p, drawn, k, root);
       }
     });
     // Hotspots that no element accounts for (a tap area onepeek used): keep them tappable.
@@ -271,6 +273,30 @@
     body.forEach(function (d) { b.appendChild(d.el); });
     wrap.appendChild(shade); wrap.appendChild(b); root.appendChild(wrap);
     return { body: b, box: box };
+  }
+  // Everything drawn inside the button moves with it; a drag doesn't count as a tap.
+  function draggable(btn, p, drawn, k, root) {
+    var group = drawn.filter(function (d) {
+      var l = d.l; return !l.s && l.x >= p.x - 2 && l.y >= p.y - 2 && l.x + l.w <= p.x + p.w + 2 && l.y + l.h <= p.y + p.h + 2;
+    }).map(function (d) { return d.el; });
+    group.push(btn);
+    var dx = 0, dy = 0, sx = 0, sy = 0, ox = 0, oy = 0, on = false, moved = false;
+    btn.classList.add('op-drag-me');
+    btn.addEventListener('pointerdown', function (e) { on = true; moved = false; sx = e.clientX; sy = e.clientY; ox = dx; oy = dy; btn.setPointerCapture(e.pointerId); });
+    btn.addEventListener('pointermove', function (e) {
+      if (!on) return;
+      var nx = ox + e.clientX - sx, ny = oy + e.clientY - sy;
+      if (!moved && Math.abs(nx - ox) + Math.abs(ny - oy) < 6) return;
+      moved = true;
+      // Kept on the screen, as the app keeps it.
+      nx = Math.max(-p.x * k, Math.min(root.clientWidth - (p.x + p.w) * k, nx));
+      ny = Math.max(-p.y * k, Math.min(root.clientHeight - (p.y + p.h) * k, ny));
+      dx = nx; dy = ny;
+      group.forEach(function (el) { el.style.translate = dx + 'px ' + dy + 'px'; });
+    });
+    btn.addEventListener('pointerup', function () { on = false; });
+    btn.addEventListener('pointercancel', function () { on = false; });
+    btn.addEventListener('click', function (e) { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
   }
   // One painted element of a rebuilt Android screen.
   function paintLayer(l, k) {
