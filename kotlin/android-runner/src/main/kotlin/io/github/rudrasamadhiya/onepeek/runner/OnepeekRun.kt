@@ -27,6 +27,8 @@ class OnepeekRun {
         // phone the same requests go out as Android's; send that, so the app's pictures load as they do there.
         if (System.getProperty("http.agent").isNullOrBlank() || System.getProperty("http.agent").startsWith("Java"))
             System.setProperty("http.agent", "Dalvik/2.1.0 (Linux; U; Android 14)")
+        // Each picture the app downloads is fetched once, then kept for the rest of this run and the next ones.
+        prop("outDir")?.let { runCatching { ImageCache.install(java.io.File(it, "image-cache")) }.onFailure(::debugNote) }
         // -Ponepeek.debugDir: the app's own log too (why an image or a screen didn't load).
         if (prop("debugDir") != null) org.robolectric.shadows.ShadowLog.stream = System.err
         val app = RuntimeEnvironment.getApplication()

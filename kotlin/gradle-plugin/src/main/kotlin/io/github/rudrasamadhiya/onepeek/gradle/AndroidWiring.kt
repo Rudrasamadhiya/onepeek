@@ -74,6 +74,8 @@ internal object AndroidWiring {
                 t.useJUnit()
                 t.filter.includeTestsMatching(RUNNER)
                 t.maxHeapSize = "2g"
+                // The image cache sits under java.net's own connection handlers (see ImageCache).
+                t.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED")
                 t.outputs.upToDateWhen { false }
                 t.reports.html.required.set(false)
                 t.reports.junitXml.required.set(false)
