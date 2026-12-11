@@ -314,7 +314,13 @@ class Crawler(private val d: Device, private val o: Options, private val clock: 
         val words = t.split(' ')
         return if (words.size > 4) words.take(4).joinToString(" ") else t
     }
-    private fun clean(s: String) = s.replace(Regex("\\s+"), " ").trim().take(32)
+    private fun clean(s: String): String {
+        val t = s.replace(Regex("\\s+"), " ").trim()
+        if (t.length <= 32) return t
+        // Cut at a word, not in the middle of one.
+        val cut = t.take(33).lastIndexOf(' ')
+        return (if (cut >= 12) t.take(cut) else t.take(32)).trimEnd(' ', ':', ',', '-', '·')
+    }
     private fun uniqueName(n: String): String {
         if (screens.none { it.name == n }) return n
         var i = 2

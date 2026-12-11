@@ -18,7 +18,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(qualifiers = "w390dp-h844dp-xhdpi")
 class OnepeekRun {
     private fun prop(k: String) = System.getProperty("onepeek.$k")?.takeIf { it.isNotBlank() }
 
@@ -51,3 +51,4 @@ class OnepeekRun {
         println("onepeek: wrote ${s.file.absolutePath} (${s.bytes / 1024} KB)")
     }
 }
+

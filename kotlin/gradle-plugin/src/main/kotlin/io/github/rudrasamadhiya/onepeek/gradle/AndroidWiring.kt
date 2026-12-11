@@ -19,13 +19,16 @@ import java.util.concurrent.Callable
  *  - onepeekRecord<Variant>: the app on a connected phone or emulator.
  */
 internal object AndroidWiring {
-    private const val ROBOLECTRIC = "org.robolectric:robolectric:4.14.1"
+    private const val ROBOLECTRIC = "org.robolectric:robolectric:4.18.1"
+    /** The newest Android version the bundled Robolectric can run. */
+    private const val MAX_SDK = 36
     private const val RUNNER = "io.github.rudrasamadhiya.onepeek.runner.OnepeekRun"
 
     fun wire(project: Project, ext: OnepeekExtension) {
         val ac = project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
         // Robolectric reads the app's merged resources and manifest from the unit-test classpath.
-        project.extensions.getByType(ApplicationExtension::class.java).testOptions.unitTests.isIncludeAndroidResources = true
+        val appExt = project.extensions.getByType(ApplicationExtension::class.java)
+        appExt.testOptions.unitTests.isIncludeAndroidResources = true
 
         // The runner and the core ship inside this plugin as jars; unpack them for the test JVM.
         val runtimeDir = project.layout.buildDirectory.dir("onepeek/runtime")
@@ -56,6 +59,28 @@ internal object AndroidWiring {
                 t.group = "onepeek"
                 t.description = "Runs the ${v.name} app on this computer (no phone needed), visits every screen and writes one HTML file."
                 t.dependsOn(unpack)
+                // Robolectric reads the Android version to run from a robolectric.properties beside the runner: the
+                // version the app is compiled against. Android 15 and later need Java 21 there; when the build runs
+                // on an older Java, a Java 21 already known to Gradle (its toolchains) runs the app instead.
+                val want = (appExt.compileSdk ?: 34).coerceIn(23, MAX_SDK)
+                if (want > 34 && Runtime.version().feature() < 21) {
+                    val j21 = runCatching {
+                        project.extensions.getByType(org.gradle.jvm.toolchain.JavaToolchainService::class.java)
+                            .launcherFor { it.languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(21)) }.get()
+                    }.getOrNull()
+                    if (j21 != null) t.javaLauncher.set(j21)
+                }
+                val sdk = project.provider {
+                    val java = t.javaLauncher.orNull?.metadata?.languageVersion?.asInt() ?: Runtime.version().feature()
+                    if (java >= 21) want else want.coerceAtMost(34)
+                }
+                val props = runtimeDir.map { it.file("classes/io/github/rudrasamadhiya/onepeek/runner/robolectric.properties").asFile }
+                t.inputs.property("onepeekSdk", sdk)
+                t.doFirst {
+                    if (sdk.get() < want) it.logger.warn("onepeek: this app is built for Android API $want, which needs Java 21 to run here; " +
+                        "running it on API ${sdk.get()}. Install Java 21 for the full app.")
+                    props.get().apply { parentFile.mkdirs(); writeText("sdk=" + sdk.get() + "\n") }
+                }
                 val unit: Callable<FileCollection> = Callable { (project.tasks.getByName("test${cap}UnitTest") as Test).classpath }
                 val app = project.files(unit)
                 t.testClassesDirs = project.files(runtimeDir.map { it.dir("classes") })
@@ -89,6 +114,8 @@ internal object AndroidWiring {
                     project.layout.buildDirectory.dir("onepeek").map { it.asFile.absolutePath },
                     ext.inputs.map { m -> m.entries.joinToString("") { "${it.key}=${it.value}" } },
                     project.providers.gradleProperty("onepeek.debugDir").orElse(""),
+                    // The Android version the app is compiled against, up to the newest one Robolectric runs.
+                    project.provider { (appExt.compileSdk ?: 34).toString() },
                 ))
             }
 
@@ -145,9 +172,10 @@ internal class OnepeekArgs(
     @get:Input val outDir: Provider<String>,
     @get:Input val inputs: Provider<String>,
     @get:Input val debugDir: Provider<String>,
+    @get:Input val sdk: Provider<String>,
 ) : CommandLineArgumentProvider {
     override fun asArguments(): Iterable<String> = listOf(
         "name" to name, "maxScreens" to maxScreens, "minutes" to minutes, "accent" to accent,
-        "out" to out, "outDir" to outDir, "inputs" to inputs, "debugDir" to debugDir,
+        "out" to out, "outDir" to outDir, "inputs" to inputs, "debugDir" to debugDir, "sdk" to sdk,
     ).mapNotNull { (k, v) -> v.orNull?.takeIf { it.isNotEmpty() }?.let { "-Donepeek.$k=$it" } }
 }
